@@ -14,7 +14,7 @@ body {
 }
 
 .menu-hero {
-  background: linear-gradient(135deg, #372e70 10%, #7b6ec8 100%);
+  background: linear-gradient(135deg, #372e70 70%, #7b6ec8 100%);
   border-bottom-left-radius: 28px;
   border-bottom-right-radius: 28px;
 }
