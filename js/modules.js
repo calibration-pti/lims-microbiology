@@ -1,0 +1,232 @@
+// Inisialisasi 5 baris sampel komposit & interval timer
+window.addEventListener('DOMContentLoaded', () => {
+  const container = document.getElementById('ks_samplesContainer');
+  for (let i = 1; i <= 5; i++) {
+    container.innerHTML += `
+      <div class="p-3 border rounded-lg bg-slate-50 grid grid-cols-1 md:grid-cols-2 gap-2">
+        <div>
+          <label class="text-xs font-semibold">Sampel ${i} (No Material)</label>
+          <div class="flex gap-1 mt-1">
+            <input type="text" id="ks_mat_${i}" placeholder="Scan no material..." class="flex-1 border rounded px-2 py-1.5 text-sm bg-white" />
+            <button onclick="openScanner('ks_mat_${i}')" class="bg-slate-800 text-white px-2.5 rounded text-xs">📷</button>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold">Hasil Timbang ${i} (ESP32)</label>
+          <div class="flex gap-1 mt-1">
+            <input type="number" step="0.01" id="ks_berat_${i}" placeholder="0.00" class="flex-1 border rounded px-2 py-1.5 text-sm bg-white font-semibold" />
+            <button onclick="fetchESP32('ks_berat_${i}')" class="bg-blue-700 text-white px-2.5 rounded text-xs">⚖️ ESP32</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  setInterval(renderAllTimers, 1000);
+});
+
+// Helper Umum
+function formatDuration(ms) {
+  const sec = Math.floor(ms / 1000);
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}m ${s}s`;
+}
+
+function buildNoUnikMedia(lot, kode) {
+  const d = new Date();
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yy = String(d.getFullYear()).slice(-2);
+  return `${lot}-${kode}-${dd}${mm}${yy}`;
+}
+
+async function postToSheet(sheetName, rows) {
+  const res = await fetch(CONFIG.GAS_URL, {
+    method: 'POST',
+    body: JSON.stringify({ action: 'saveRecords', sheetName, rows })
+  });
+  const data = await res.json();
+  alert(data.message);
+  return data.status === 'success';
+}
+
+function renderAllTimers() {
+  const now = Date.now();
+  document.getElementById('sa_tableBody').innerHTML = APP_STATE.listSterilisasiAlat.map(item => `
+    <tr>
+      <td class="p-2 border">${item.alat}</td>
+      <td class="p-2 border text-center">${item.qty}</td>
+      <td class="p-2 border text-center">${item.autoclave}</td>
+      <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
+      <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
+    </tr>`).join('');
+
+  document.getElementById('sm_tableBody').innerHTML = APP_STATE.listSterilisasiMedia.map(item => `
+    <tr>
+      <td class="p-2 border font-mono">${item.noUnik}</td>
+      <td class="p-2 border text-center">${item.autoclave}</td>
+      <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
+      <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
+    </tr>`).join('');
+
+  document.getElementById('inok_tableBody').innerHTML = APP_STATE.listInokulasi.map(item => `
+    <tr>
+      <td class="p-2 border font-mono">${item.komposit}</td>
+      <td class="p-2 border font-mono">${item.noUnik}</td>
+      <td class="p-2 border text-center">${item.pengenceran}</td>
+      <td class="p-2 border">${item.agar}</td>
+      <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
+    </tr>`).join('');
+
+  document.getElementById('ink_tableBody').innerHTML = APP_STATE.listInkubasi.map(item => `
+    <tr>
+      <td class="p-2 border font-mono">${item.komposit}</td>
+      <td class="p-2 border text-center">${item.kode}</td>
+      <td class="p-2 border text-center">${item.suhu}°C</td>
+      <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
+    </tr>`).join('');
+}
+
+// 1. Sterilisasi Alat
+function addSterilisasiAlat() {
+  const alat = document.getElementById('sa_alat').value;
+  const qty = document.getElementById('sa_qty').value;
+  const autoclave = document.getElementById('sa_autoclave').value;
+  const suhu = document.getElementById('sa_suhu').value;
+  const tekanan = document.getElementById('sa_tekanan').value;
+  if (!qty || !suhu || !tekanan) return alert("Lengkapi suhu, tekanan, dan jumlah alat!");
+  APP_STATE.listSterilisasiAlat.push({ alat, qty, autoclave, suhu, tekanan, startTime: Date.now() });
+  document.getElementById('sa_qty').value = '';
+  renderAllTimers();
+}
+
+async function stopAndSaveSterilisasiAlat() {
+  if (APP_STATE.listSterilisasiAlat.length === 0) return alert("Belum ada alat di tabel!");
+  const now = Date.now();
+  const ts = new Date().toLocaleString('id-ID');
+  const rows = APP_STATE.listSterilisasiAlat.map(i => [ts, APP_STATE.currentPIC, i.autoclave, i.suhu, i.tekanan, i.alat, i.qty, formatDuration(now - i.startTime)]);
+  if (await postToSheet('Sterilisasi_Alat', rows)) { APP_STATE.listSterilisasiAlat = []; renderAllTimers(); }
+}
+
+// 2. Komposit Sampel
+async function saveKompositSampel() {
+  const kode = document.getElementById('ks_kodeKomposit').value.trim();
+  if (!kode) return alert("Kode Komposit wajib diisi!");
+  const ts = new Date().toLocaleString('id-ID');
+  const rows = [];
+  for (let i = 1; i <= 5; i++) {
+    const mat = document.getElementById(`ks_mat_${i}`).value.trim();
+    const berat = document.getElementById(`ks_berat_${i}`).value;
+    if (mat) rows.push([ts, APP_STATE.currentPIC, kode, mat, berat || 0]);
+  }
+  if (rows.length === 0) return alert("Isi minimal 1 sampel!");
+  if (await postToSheet('Komposit_Sampel', rows)) {
+    document.getElementById('ks_kodeKomposit').value = '';
+    for (let i = 1; i <= 5; i++) {
+      document.getElementById(`ks_mat_${i}`).value = '';
+      document.getElementById(`ks_berat_${i}`).value = '';
+    }
+  }
+}
+
+// 3. Penimbangan Media
+async function savePenimbanganMedia() {
+  const lot = document.getElementById('pm_lot').value.trim();
+  const kode = document.getElementById('pm_kode').value.trim();
+  const berat = document.getElementById('pm_berat').value;
+  if (!lot || !kode || !berat) return alert("Lengkapi Lot, Kode Media, dan Hasil Timbang!");
+  const noUnik = buildNoUnikMedia(lot, kode);
+  const ts = new Date().toLocaleString('id-ID');
+  await postToSheet('Penimbangan_Media', [[ts, APP_STATE.currentPIC, lot, kode, berat, noUnik]]);
+}
+
+function generateMediaQR() {
+  const lot = document.getElementById('pm_lot').value.trim();
+  const kode = document.getElementById('pm_kode').value.trim();
+  if (!lot || !kode) return alert("Isi Lot Media dan Kode Media terlebih dahulu!");
+  const noUnik = buildNoUnikMedia(lot, kode);
+  document.getElementById('qrResultBox').classList.remove('hidden');
+  document.getElementById('qrUniqueText').innerText = noUnik;
+  const canvas = document.getElementById('qrcodeCanvas');
+  canvas.innerHTML = '';
+  new QRCode(canvas, { text: noUnik, width: 160, height: 160 });
+}
+
+// 4. Pelarutan Media
+async function savePelarutanMedia() {
+  const aq = document.getElementById('pl_aquades').value.trim();
+  const lot = document.getElementById('pl_lot').value.trim();
+  const kode = document.getElementById('pl_kode').value.trim();
+  const vol = document.getElementById('pl_volume').value;
+  if (!aq || !lot || !kode || !vol) return alert("Lengkapi semua field pelarutan!");
+  const noUnik = buildNoUnikMedia(lot, kode);
+  const ts = new Date().toLocaleString('id-ID');
+  await postToSheet('Pelarutan_Media', [[ts, APP_STATE.currentPIC, lot, kode, aq, vol, noUnik]]);
+}
+
+// 5. Sterilisasi Media
+function addSterilisasiMedia() {
+  const noUnik = document.getElementById('sm_noUnik').value.trim();
+  const autoclave = document.getElementById('sm_autoclave').value;
+  const suhu = document.getElementById('sm_suhu').value;
+  const tekanan = document.getElementById('sm_tekanan').value;
+  if (!noUnik || !suhu || !tekanan) return alert("Lengkapi No Unik Media, Suhu, dan Tekanan!");
+  APP_STATE.listSterilisasiMedia.push({ noUnik, autoclave, suhu, tekanan, startTime: Date.now() });
+  document.getElementById('sm_noUnik').value = '';
+  renderAllTimers();
+}
+
+async function stopAndSaveSterilisasiMedia() {
+  if (APP_STATE.listSterilisasiMedia.length === 0) return alert("Belum ada media di tabel!");
+  const now = Date.now();
+  const ts = new Date().toLocaleString('id-ID');
+  const rows = APP_STATE.listSterilisasiMedia.map(i => [ts, APP_STATE.currentPIC, i.autoclave, i.suhu, i.tekanan, i.noUnik, formatDuration(now - i.startTime)]);
+  if (await postToSheet('Sterilisasi_Media', rows)) { APP_STATE.listSterilisasiMedia = []; renderAllTimers(); }
+}
+
+// 6. Cek pH Media
+async function saveCekPH() {
+  const noUnik = document.getElementById('ph_noUnik').value.trim();
+  const ph = document.getElementById('ph_hasil').value;
+  if (!noUnik || !ph) return alert("Lengkapi No Unik Media dan Hasil pH!");
+  const ts = new Date().toLocaleString('id-ID');
+  await postToSheet('Cek_pH_Media', [[ts, APP_STATE.currentPIC, noUnik, ph]]);
+}
+
+// 7. Inokulasi
+function addInokulasi() {
+  const noUnik = document.getElementById('inok_noUnik').value.trim();
+  const pengenceran = document.getElementById('inok_pengenceran').value;
+  const agar = document.getElementById('inok_agar').value.trim();
+  const komposit = document.getElementById('inok_komposit').value.trim();
+  if (!noUnik || !agar || !komposit) return alert("Lengkapi No Unik Media, Media Agar, dan Kode Komposit!");
+  APP_STATE.listInokulasi.push({ noUnik, pengenceran, agar, komposit, startTime: Date.now() });
+  document.getElementById('inok_komposit').value = '';
+  renderAllTimers();
+}
+
+async function stopAndSaveInokulasi() {
+  if (APP_STATE.listInokulasi.length === 0) return alert("Belum ada komposit di tabel!");
+  const now = Date.now();
+  const ts = new Date().toLocaleString('id-ID');
+  const rows = APP_STATE.listInokulasi.map(i => [ts, APP_STATE.currentPIC, i.noUnik, i.pengenceran, i.agar, i.komposit, formatDuration(now - i.startTime)]);
+  if (await postToSheet('Inokulasi', rows)) { APP_STATE.listInokulasi = []; renderAllTimers(); }
+}
+
+// 8. Inkubasi
+function addInkubasi() {
+  const kode = document.getElementById('ink_kode').value;
+  const suhu = document.getElementById('ink_suhu').value;
+  const komposit = document.getElementById('ink_komposit').value.trim();
+  if (!suhu || !komposit) return alert("Lengkapi Suhu Inkubator dan Kode Komposit!");
+  APP_STATE.listInkubasi.push({ kode, suhu, komposit, startTime: Date.now() });
+  document.getElementById('ink_komposit').value = '';
+  renderAllTimers();
+}
+
+async function stopAndSaveInkubasi() {
+  if (APP_STATE.listInkubasi.length === 0) return alert("Belum ada komposit di tabel!");
+  const now = Date.now();
+  const ts = new Date().toLocaleString('id-ID');
+  const rows = APP_STATE.listInkubasi.map(i => [ts, APP_STATE.currentPIC, i.kode, i.suhu, i.komposit, formatDuration(now - i.startTime)]);
+  if (await postToSheet('Inkubasi', rows)) { APP_STATE.listInkubasi = []; renderAllTimers(); }
+}
