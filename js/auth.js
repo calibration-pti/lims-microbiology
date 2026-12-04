@@ -1,11 +1,21 @@
+function applyAuthenticatedUI(picName) {
+  document.getElementById('displayPIC').innerText = picName;
+  document.getElementById('menuPicBadge').innerText = "PIC: " + picName;
+  document.getElementById('appHeader').classList.remove('hidden');
+}
+
 function showPage(pageId) {
   document.querySelectorAll('main > section').forEach(sec => sec.classList.add('tab-hidden'));
   document.getElementById('page-' + pageId).classList.remove('tab-hidden');
+
+  if (pageId === 'menu' && typeof resetDraftForms === 'function') {
+    resetDraftForms();
+  }
 }
 
 async function handleLogin(e) {
   e.preventDefault();
-  const rfid = document.getElementById('loginRfid').value;
+  const rfid = document.getElementById('loginRfid').value.trim();
   const password = document.getElementById('loginPassword').value;
   const btn = document.getElementById('btnLogin');
   btn.innerText = "Memverifikasi...";
@@ -18,9 +28,8 @@ async function handleLogin(e) {
     const data = await res.json();
     if (data.status === 'success') {
       APP_STATE.currentPIC = data.pic;
-      document.getElementById('displayPIC').innerText = data.pic;
-      document.getElementById('menuPicBadge').innerText = "PIC: " + data.pic;
-      document.getElementById('appHeader').classList.remove('hidden');
+      savePersistedState();
+      applyAuthenticatedUI(data.pic);
       showPage('menu');
     } else {
       alert(data.message);
@@ -32,19 +41,20 @@ async function handleLogin(e) {
   }
 }
 
-function showPage(pageId) {
-  document.querySelectorAll('main > section').forEach(sec => sec.classList.add('tab-hidden'));
-  document.getElementById('page-' + pageId).classList.remove('tab-hidden');
-
-  if (pageId === 'menu' && typeof resetDraftForms === 'function') {
-    resetDraftForms();
-  }
-}
-
 function logout() {
   APP_STATE.currentPIC = null;
+  savePersistedState();
   document.getElementById('appHeader').classList.add('hidden');
   document.getElementById('loginRfid').value = '';
   document.getElementById('loginPassword').value = '';
   showPage('login');
 }
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (APP_STATE.currentPIC) {
+    applyAuthenticatedUI(APP_STATE.currentPIC);
+    showPage('menu');
+  } else {
+    showPage('login');
+  }
+});
