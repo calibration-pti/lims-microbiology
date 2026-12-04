@@ -4,6 +4,17 @@ function applyAuthenticatedUI(picName) {
   document.getElementById('appHeader').classList.remove('hidden');
 }
 
+function handleRfidKeyDown(event) {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    const passInput = document.getElementById('loginPassword');
+    if (passInput) {
+      passInput.removeAttribute('readonly');
+      passInput.focus();
+    }
+  }
+}
+
 function showPage(pageId) {
   document.querySelectorAll('main > section').forEach(sec => sec.classList.add('tab-hidden'));
   document.getElementById('page-' + pageId).classList.remove('tab-hidden');
