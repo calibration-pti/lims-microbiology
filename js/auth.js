@@ -1,3 +1,5 @@
+let isHandlingPopState = false;
+
 function applyAuthenticatedUI(picName) {
   const displayPic = document.getElementById('displayPIC');
   const menuGreeting = document.getElementById('menuGreeting');
@@ -5,9 +7,12 @@ function applyAuthenticatedUI(picName) {
   if (menuGreeting) menuGreeting.innerText = `Hallo, ${picName}`;
 }
 
-function showPage(pageId) {
+function showPage(pageId, fromPopState = false) {
+  const targetSection = document.getElementById('page-' + pageId);
+  if (!targetSection) return;
+
   document.querySelectorAll('main > section').forEach(sec => sec.classList.add('tab-hidden'));
-  document.getElementById('page-' + pageId).classList.remove('tab-hidden');
+  targetSection.classList.remove('tab-hidden');
 
   const header = document.getElementById('appHeader');
   if (header) {
@@ -22,7 +27,41 @@ function showPage(pageId) {
     if (typeof resetDraftForms === 'function') resetDraftForms();
     if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
   }
+
+  if (!fromPopState && !isHandlingPopState) {
+    try {
+      history.pushState({ page: pageId }, '', '#page-' + pageId);
+    } catch (err) {}
+  }
 }
+
+window.addEventListener('popstate', (event) => {
+  isHandlingPopState = true;
+  try {
+    const modal = document.getElementById('scannerModal');
+    if (modal && !modal.classList.contains('hidden')) {
+      closeScanner();
+    }
+
+    const statePage = event.state && event.state.page;
+    const hashPage = window.location.hash ? window.location.hash.replace('#page-', '') : '';
+    const targetPage = statePage || hashPage || (APP_STATE.currentPIC ? 'menu' : 'login');
+
+    if (!APP_STATE.currentPIC && targetPage !== 'login') {
+      showPage('login', true);
+      return;
+    }
+
+    if (APP_STATE.currentPIC && targetPage === 'login') {
+      showPage('menu', true);
+      return;
+    }
+
+    showPage(targetPage, true);
+  } finally {
+    isHandlingPopState = false;
+  }
+});
 
 function handleRfidKeyDown(event) {
   if (event.key === 'Enter') {
@@ -52,7 +91,10 @@ async function handleLogin(e) {
       APP_STATE.currentPIC = data.pic;
       savePersistedState();
       applyAuthenticatedUI(data.pic);
-      showPage('menu');
+      try {
+        history.replaceState({ page: 'menu' }, '', '#page-menu');
+      } catch (err) {}
+      showPage('menu', true);
     } else {
       alert(data.message);
     }
@@ -70,14 +112,23 @@ function logout() {
   if (header) header.classList.add('hidden');
   document.getElementById('loginRfid').value = '';
   document.getElementById('loginPassword').value = '';
-  showPage('login');
+  try {
+    history.replaceState({ page: 'login' }, '', '#page-login');
+  } catch (err) {}
+  showPage('login', true);
 }
 
 window.addEventListener('DOMContentLoaded', () => {
   if (APP_STATE.currentPIC) {
     applyAuthenticatedUI(APP_STATE.currentPIC);
-    showPage('menu');
+    try {
+      history.replaceState({ page: 'menu' }, '', '#page-menu');
+    } catch (err) {}
+    showPage('menu', true);
   } else {
-    showPage('login');
+    try {
+      history.replaceState({ page: 'login' }, '', '#page-login');
+    } catch (err) {}
+    showPage('login', true);
   }
 });
