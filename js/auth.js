@@ -1,7 +1,27 @@
 function applyAuthenticatedUI(picName) {
-  document.getElementById('displayPIC').innerText = picName;
-  document.getElementById('menuPicBadge').innerText = "PIC: " + picName;
-  document.getElementById('appHeader').classList.remove('hidden');
+  const displayPic = document.getElementById('displayPIC');
+  const menuGreeting = document.getElementById('menuGreeting');
+  if (displayPic) displayPic.innerText = picName;
+  if (menuGreeting) menuGreeting.innerText = `Hallo, ${picName}`;
+}
+
+function showPage(pageId) {
+  document.querySelectorAll('main > section').forEach(sec => sec.classList.add('tab-hidden'));
+  document.getElementById('page-' + pageId).classList.remove('tab-hidden');
+
+  const header = document.getElementById('appHeader');
+  if (header) {
+    if (pageId === 'login' || pageId === 'menu') {
+      header.classList.add('hidden');
+    } else {
+      header.classList.remove('hidden');
+    }
+  }
+
+  if (pageId === 'menu') {
+    if (typeof resetDraftForms === 'function') resetDraftForms();
+    if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
+  }
 }
 
 function handleRfidKeyDown(event) {
@@ -12,15 +32,6 @@ function handleRfidKeyDown(event) {
       passInput.removeAttribute('readonly');
       passInput.focus();
     }
-  }
-}
-
-function showPage(pageId) {
-  document.querySelectorAll('main > section').forEach(sec => sec.classList.add('tab-hidden'));
-  document.getElementById('page-' + pageId).classList.remove('tab-hidden');
-
-  if (pageId === 'menu' && typeof resetDraftForms === 'function') {
-    resetDraftForms();
   }
 }
 
@@ -55,7 +66,8 @@ async function handleLogin(e) {
 function logout() {
   APP_STATE.currentPIC = null;
   savePersistedState();
-  document.getElementById('appHeader').classList.add('hidden');
+  const header = document.getElementById('appHeader');
+  if (header) header.classList.add('hidden');
   document.getElementById('loginRfid').value = '';
   document.getElementById('loginPassword').value = '';
   showPage('login');
