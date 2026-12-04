@@ -7,6 +7,12 @@ body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
 }
 
+.menu-shell {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
 .menu-hero {
   background: linear-gradient(135deg, #5e54a4 0%, #7b6ec8 100%);
   border-bottom-left-radius: 28px;
@@ -16,10 +22,20 @@ body {
 .menu-tile {
   background-color: #ecebf5;
   border-radius: 16px;
+  min-width: 0;
+  overflow: hidden;
   transition: transform 0.12s ease, background-color 0.15s ease;
 }
 
 .menu-tile:hover {
   background-color: #e1dff0;
   transform: translateY(-1px);
+}
+
+.menu-tile-label {
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  hyphens: auto;
 }
