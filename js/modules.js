@@ -20,6 +20,7 @@ window.addEventListener('DOMContentLoaded', () => {
         </div>
       </div>`;
   }
+  renderAllTimers();
   setInterval(renderAllTimers, 1000);
 });
 
@@ -95,6 +96,7 @@ function addSterilisasiAlat() {
   const tekanan = document.getElementById('sa_tekanan').value;
   if (!qty || !suhu || !tekanan) return alert("Lengkapi suhu, tekanan, dan jumlah alat!");
   APP_STATE.listSterilisasiAlat.push({ alat, qty, autoclave, suhu, tekanan, startTime: Date.now() });
+  savePersistedState();
   document.getElementById('sa_qty').value = '';
   renderAllTimers();
 }
@@ -104,7 +106,7 @@ async function stopAndSaveSterilisasiAlat() {
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
   const rows = APP_STATE.listSterilisasiAlat.map(i => [ts, APP_STATE.currentPIC, i.autoclave, i.suhu, i.tekanan, i.alat, i.qty, formatDuration(now - i.startTime)]);
-  if (await postToSheet('Sterilisasi_Alat', rows)) { APP_STATE.listSterilisasiAlat = []; renderAllTimers(); }
+  if (await postToSheet('Sterilisasi_Alat', rows)) { APP_STATE.listSterilisasiAlat = []; savePersistedState(); renderAllTimers(); }
 }
 
 // 2. Komposit Sampel
@@ -170,7 +172,8 @@ function addSterilisasiMedia() {
   const suhu = document.getElementById('sm_suhu').value;
   const tekanan = document.getElementById('sm_tekanan').value;
   if (!noUnik || !suhu || !tekanan) return alert("Lengkapi No Unik Media, Suhu, dan Tekanan!");
-  APP_STATE.listSterilisasiMedia.push({ noUnik, autoclave, suhu, tekanan, startTime: Date.now() });
+  APP_STATE.listSterilisasiMedia.push({ noUnik, autoclave, suhu, tekanan, startTime: Date.now() }); 
+  savePersistedState();
   document.getElementById('sm_noUnik').value = '';
   renderAllTimers();
 }
@@ -180,7 +183,7 @@ async function stopAndSaveSterilisasiMedia() {
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
   const rows = APP_STATE.listSterilisasiMedia.map(i => [ts, APP_STATE.currentPIC, i.autoclave, i.suhu, i.tekanan, i.noUnik, formatDuration(now - i.startTime)]);
-  if (await postToSheet('Sterilisasi_Media', rows)) { APP_STATE.listSterilisasiMedia = []; renderAllTimers(); }
+  if (await postToSheet('Sterilisasi_Media', rows)) { APP_STATE.listSterilisasiMedia = []; savePersistedState(); renderAllTimers(); }
 }
 
 // 6. Cek pH Media
@@ -200,6 +203,7 @@ function addInokulasi() {
   const komposit = document.getElementById('inok_komposit').value.trim();
   if (!noUnik || !agar || !komposit) return alert("Lengkapi No Unik Media, Media Agar, dan Kode Komposit!");
   APP_STATE.listInokulasi.push({ noUnik, pengenceran, agar, komposit, startTime: Date.now() });
+  savePersistedState();
   document.getElementById('inok_komposit').value = '';
   renderAllTimers();
 }
@@ -209,7 +213,7 @@ async function stopAndSaveInokulasi() {
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
   const rows = APP_STATE.listInokulasi.map(i => [ts, APP_STATE.currentPIC, i.noUnik, i.pengenceran, i.agar, i.komposit, formatDuration(now - i.startTime)]);
-  if (await postToSheet('Inokulasi', rows)) { APP_STATE.listInokulasi = []; renderAllTimers(); }
+  if (await postToSheet('Inokulasi', rows)) { APP_STATE.listInokulasi = []; savePersistedState(); renderAllTimers(); }
 }
 
 // 8. Inkubasi
@@ -219,6 +223,7 @@ function addInkubasi() {
   const komposit = document.getElementById('ink_komposit').value.trim();
   if (!suhu || !komposit) return alert("Lengkapi Suhu Inkubator dan Kode Komposit!");
   APP_STATE.listInkubasi.push({ kode, suhu, komposit, startTime: Date.now() });
+  savePersistedState();
   document.getElementById('ink_komposit').value = '';
   renderAllTimers();
 }
@@ -314,7 +319,7 @@ async function stopAndSaveInkubasi() {
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
   const rows = APP_STATE.listInkubasi.map(i => [ts, APP_STATE.currentPIC, i.kode, i.suhu, i.komposit, formatDuration(now - i.startTime)]);
-  if (await postToSheet('Inkubasi', rows)) { APP_STATE.listInkubasi = []; renderAllTimers(); }
+  if (await postToSheet('Inkubasi', rows)) { APP_STATE.listInkubasi = []; savePersistedState(); renderAllTimers(); }
 }
 
 
