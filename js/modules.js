@@ -8,14 +8,14 @@ window.addEventListener('DOMContentLoaded', () => {
           <label class="text-xs font-semibold">Sampel ${i} (No Material)</label>
           <div class="flex gap-1 mt-1">
             <input type="text" id="ks_mat_${i}" placeholder="Scan no material..." class="flex-1 border rounded px-2 py-1.5 text-sm bg-white" />
-            <button onclick="openScanner('ks_mat_${i}')" class="bg-slate-800 text-white px-2.5 rounded text-xs">📷</button>
+            <button type="button" onclick="openScanner('ks_mat_${i}')" class="bg-slate-800 text-white px-2.5 rounded text-xs">📷</button>
           </div>
         </div>
         <div>
           <label class="text-xs font-semibold">Hasil Timbang ${i} (ESP32)</label>
           <div class="flex gap-1 mt-1">
             <input type="number" step="0.01" id="ks_berat_${i}" placeholder="0.00" class="flex-1 border rounded px-2 py-1.5 text-sm bg-white font-semibold" />
-            <button onclick="fetchESP32('ks_berat_${i}')" class="bg-blue-700 text-white px-2.5 rounded text-xs">⚖️ ESP32</button>
+            <button type="button" onclick="fetchESP32('ks_berat_${i}')" class="bg-blue-700 text-white px-2.5 rounded text-xs">⚖️ ESP32</button>
           </div>
         </div>
       </div>`;
@@ -49,6 +49,75 @@ async function postToSheet(sheetName, rows) {
   const data = await res.json();
   alert(data.message);
   return data.status === 'success';
+}
+
+function updateMenuDashboard() {
+  const greetingEl = document.getElementById('menuGreeting');
+  if (greetingEl) {
+    greetingEl.innerText = `Hallo, ${APP_STATE.currentPIC || 'PIC'}`;
+  }
+
+  const totalAlatPcs = APP_STATE.listSterilisasiAlat.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+  const badgeAlat = document.getElementById('badgeSterilAlat');
+  if (badgeAlat) {
+    if (totalAlatPcs > 0) {
+      badgeAlat.innerText = totalAlatPcs;
+      badgeAlat.classList.remove('hidden');
+    } else {
+      badgeAlat.classList.add('hidden');
+    }
+  }
+
+  const runningItems = [];
+  if (APP_STATE.listSterilisasiAlat.length > 0) {
+    runningItems.push(`Sterilisasi alat : ${totalAlatPcs} pcs`);
+  }
+  if (APP_STATE.listSterilisasiMedia.length > 0) {
+    runningItems.push(`Sterilisasi media : ${APP_STATE.listSterilisasiMedia.length} item`);
+  }
+  if (APP_STATE.listInokulasi.length > 0) {
+    runningItems.push(`Inokulasi : ${APP_STATE.listInokulasi.length} sampel`);
+  }
+  if (APP_STATE.listInkubasi.length > 0) {
+    runningItems.push(`Inkubasi : ${APP_STATE.listInkubasi.length} sampel`);
+  }
+
+  const bellBadge = document.getElementById('menuBellBadge');
+  if (bellBadge) {
+    if (runningItems.length > 0) {
+      bellBadge.innerText = runningItems.length;
+      bellBadge.classList.remove('hidden');
+    } else {
+      bellBadge.classList.add('hidden');
+    }
+  }
+
+  const runningListEl = document.getElementById('menuRunningList');
+  if (runningListEl) {
+    if (runningItems.length > 0) {
+      runningListEl.innerHTML = runningItems.map(txt => `<li>${txt}</li>`).join('');
+    } else {
+      runningListEl.innerHTML = `<li class="text-slate-400 font-normal list-none -ml-6">Tidak ada proses yang sedang berjalan</li>`;
+    }
+  }
+}
+
+function focusRunningBox() {
+  const box = document.getElementById('menuRunningBox');
+  if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function runQuickSearchMaterial() {
+  const quickInput = document.getElementById('menuQuickSearchInput');
+  const val = quickInput ? quickInput.value.trim() : '';
+  if (!val) return alert('Masukkan atau scan No. Material terlebih dahulu!');
+
+  showPage('pencarian');
+  const targetInput = document.getElementById('search_noMaterial');
+  if (targetInput) targetInput.value = val;
+  if (typeof searchMaterialData === 'function') {
+    searchMaterialData();
+  }
 }
 
 function renderAllTimers() {
@@ -87,10 +156,15 @@ function renderAllTimers() {
       <td class="p-2 border text-center">${item.suhu}°C</td>
       <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
     </tr>`).join('');
+
+  updateMenuDashboard();
 }
 
 // Reset kolom input saat kembali ke Menu (tabel timer running tetap dipertahankan)
 function resetDraftForms() {
+  const quickSearch = document.getElementById('menuQuickSearchInput');
+  if (quickSearch) quickSearch.value = '';
+
   const saSuhu = document.getElementById('sa_suhu');
   const saTekanan = document.getElementById('sa_tekanan');
   const saQty = document.getElementById('sa_qty');
@@ -165,6 +239,8 @@ function resetDraftForms() {
   const searchResult = document.getElementById('searchResultContainer');
   if (searchInput) searchInput.value = '';
   if (searchResult) searchResult.innerHTML = '';
+
+  updateMenuDashboard();
 }
 
 // 1. Sterilisasi Alat
