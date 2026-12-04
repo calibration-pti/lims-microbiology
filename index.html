@@ -32,16 +32,38 @@
         <h2 class="text-2xl font-bold text-slate-900">Rekaman Teknis Mikrobiologi</h2>
         <p class="text-sm text-slate-500 mt-1">Tap Kartu RFID & Masukkan Password</p>
       </div>
-      <form onsubmit="handleLogin(event)" class="space-y-4">
+      <form onsubmit="handleLogin(event)" autocomplete="off" class="space-y-4">
         <div>
           <label class="block text-sm font-semibold mb-1">Scan RFID (Tap Reader)</label>
-          <input type="text" id="loginRfid" required autofocus placeholder="Tempelkan kartu RFID..." class="w-full border border-slate-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-600 outline-none" />
+          <input
+            type="text"
+            id="loginRfid"
+            name="rfid_tap_input"
+            required
+            autofocus
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="Tempelkan kartu RFID..."
+            class="w-full border border-slate-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-600 outline-none"
+          />
         </div>
         <div>
           <label class="block text-sm font-semibold mb-1">Password</label>
-          <input type="password" id="loginPassword" required placeholder="Masukkan password..." class="w-full border border-slate-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-600 outline-none" />
+          <input
+            type="password"
+            id="loginPassword"
+            name="access_key_input"
+            required
+            autocomplete="new-password"
+            placeholder="Masukkan password..."
+            class="w-full border border-slate-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-600 outline-none"
+          />
         </div>
-        <button type="submit" id="btnLogin" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-semibold py-2.5 rounded-lg transition">Masuk Sistem</button>
+        <button type="submit" id="btnLogin" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-semibold py-2.5 rounded-lg transition">
+          Masuk Sistem
+        </button>
       </form>
     </section>
 
@@ -111,253 +133,4 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-slate-50 p-3 rounded-lg border">
         <div>
           <label class="text-xs font-semibold">Kode Autoclave (1x isi)</label>
-          <select id="sa_autoclave" class="w-full border rounded px-2.5 py-2 mt-1">
-            <option value="AC001">AC001</option><option value="AC002">AC002</option><option value="AC003">AC003</option>
-          </select>
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Suhu (°C) (1x isi)</label>
-          <input type="number" id="sa_suhu" placeholder="121" class="w-full border rounded px-2.5 py-2 mt-1" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Tekanan (atm/bar) (1x isi)</label>
-          <input type="number" step="0.1" id="sa_tekanan" placeholder="1.5" class="w-full border rounded px-2.5 py-2 mt-1" />
-        </div>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end mb-4">
-        <div>
-          <label class="text-xs font-semibold">Nama Alat</label>
-          <select id="sa_alat" class="w-full border rounded px-2.5 py-2 mt-1">
-            <option value="Cawan Petri">Cawan Petri</option><option value="Botol">Botol</option><option value="Erlenmeyer">Erlenmeyer</option>
-          </select>
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Jumlah Alat (Qty)</label>
-          <input type="number" id="sa_qty" placeholder="10" class="w-full border rounded px-2.5 py-2 mt-1" />
-        </div>
-        <button onclick="addSterilisasiAlat()" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg">+ Mulai Sterilisasi Alat</button>
-      </div>
-      <div class="overflow-x-auto mb-4">
-        <table class="w-full text-sm border">
-          <thead class="bg-slate-100">
-            <tr><th class="p-2 border">Nama Alat</th><th class="p-2 border">Qty</th><th class="p-2 border">Autoclave</th><th class="p-2 border">Suhu / Tekanan</th><th class="p-2 border">Durasi Berjalan</th></tr>
-          </thead>
-          <tbody id="sa_tableBody"></tbody>
-        </table>
-      </div>
-      <button onclick="stopAndSaveSterilisasiAlat()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg">Stop Durasi & Simpan Rekaman</button>
-    </section>
-
-    <!-- 4. KOMPOSIT SAMPEL -->
-    <section id="page-komposit-sampel" class="tab-hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-      <h2 class="text-xl font-bold mb-4 text-blue-900">Komposit Sampel</h2>
-      <div class="mb-4">
-        <label class="text-xs font-semibold">Kode Komposit</label>
-        <div class="flex gap-2 mt-1">
-          <input type="text" id="ks_kodeKomposit" placeholder="Scan / ketik kode komposit..." class="flex-1 border rounded px-3 py-2" />
-          <button onclick="openScanner('ks_kodeKomposit')" class="bg-slate-800 text-white px-3 py-2 rounded text-sm">📷 Scan</button>
-        </div>
-      </div>
-      <div id="ks_samplesContainer" class="space-y-3 mb-4"></div>
-      <button onclick="saveKompositSampel()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg">Simpan Rekaman Komposit</button>
-    </section>
-
-    <!-- 5. PENIMBANGAN MEDIA -->
-    <section id="page-penimbangan-media" class="tab-hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-      <h2 class="text-xl font-bold mb-4 text-blue-900">Penimbangan Media</h2>
-      <div class="space-y-3 mb-4">
-        <div>
-          <label class="text-xs font-semibold">Lot Media (1x isi)</label>
-          <div class="flex gap-2 mt-1">
-            <input type="text" id="pm_lot" placeholder="Scan lot media..." class="flex-1 border rounded px-3 py-2" />
-            <button onclick="openScanner('pm_lot')" class="bg-slate-800 text-white px-3 py-2 rounded text-sm">📷 Scan</button>
-          </div>
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Kode Media (Isi Manual)</label>
-          <input type="text" id="pm_kode" placeholder="Contoh: m23" class="w-full border rounded px-3 py-2 mt-1" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Hasil Timbang (Dari ESP32 - gram)</label>
-          <div class="flex gap-2 mt-1">
-            <input type="number" step="0.01" id="pm_berat" placeholder="0.00" class="flex-1 border rounded px-3 py-2 font-bold text-blue-900" />
-            <button onclick="fetchESP32('pm_berat')" class="bg-blue-700 text-white px-3 py-2 rounded text-sm">⚖️ Tarik ESP32</button>
-          </div>
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <button onclick="savePenimbanganMedia()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg">Simpan Rekaman</button>
-        <button onclick="generateMediaQR()" class="bg-indigo-700 hover:bg-indigo-600 text-white font-bold py-2.5 rounded-lg">Munculkan QR Code</button>
-      </div>
-      <div id="qrResultBox" class="hidden mt-5 p-4 border-2 border-dashed border-indigo-300 rounded-xl text-center bg-indigo-50">
-        <p class="text-xs text-slate-500">Nomor Unik Media:</p>
-        <p id="qrUniqueText" class="font-mono font-bold text-lg text-indigo-950 mb-3"></p>
-        <div id="qrcodeCanvas" class="flex justify-center"></div>
-      </div>
-    </section>
-
-    <!-- 6. PELARUTAN MEDIA -->
-    <section id="page-pelarutan-media" class="tab-hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-      <h2 class="text-xl font-bold mb-4 text-blue-900">Pelarutan Media</h2>
-      <div class="space-y-3 mb-4">
-        <div>
-          <label class="text-xs font-semibold">Kode Aquades</label>
-          <div class="flex gap-2 mt-1">
-            <input type="text" id="pl_aquades" class="flex-1 border rounded px-3 py-2" />
-            <button onclick="openScanner('pl_aquades')" class="bg-slate-800 text-white px-3 py-2 rounded text-sm">📷 Scan</button>
-          </div>
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Lot Media</label>
-          <div class="flex gap-2 mt-1">
-            <input type="text" id="pl_lot" class="flex-1 border rounded px-3 py-2" />
-            <button onclick="openScanner('pl_lot')" class="bg-slate-800 text-white px-3 py-2 rounded text-sm">📷 Scan</button>
-          </div>
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Kode Media (Manual)</label>
-          <input type="text" id="pl_kode" placeholder="Contoh: m23" class="w-full border rounded px-3 py-2 mt-1" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Volume (mL)</label>
-          <input type="number" id="pl_volume" placeholder="1000" class="w-full border rounded px-3 py-2 mt-1" />
-        </div>
-      </div>
-      <button onclick="savePelarutanMedia()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg">Simpan Rekaman Pelarutan</button>
-    </section>
-
-    <!-- 7. STERILISASI MEDIA -->
-    <section id="page-sterilisasi-media" class="tab-hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-      <h2 class="text-xl font-bold mb-4 text-blue-900">Sterilisasi Media</h2>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-slate-50 p-3 rounded-lg border">
-        <div>
-          <label class="text-xs font-semibold">Kode Autoclave</label>
-          <select id="sm_autoclave" class="w-full border rounded px-2.5 py-2 mt-1"><option value="AC001">AC001</option><option value="AC002">AC002</option></select>
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Suhu (°C)</label>
-          <input type="number" id="sm_suhu" placeholder="121" class="w-full border rounded px-2.5 py-2 mt-1" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Tekanan</label>
-          <input type="number" step="0.1" id="sm_tekanan" placeholder="1.5" class="w-full border rounded px-2.5 py-2 mt-1" />
-        </div>
-      </div>
-      <div class="flex gap-2 mb-4">
-        <input type="text" id="sm_noUnik" placeholder="Scan No Unik Media..." class="flex-1 border rounded px-3 py-2" />
-        <button onclick="openScanner('sm_noUnik', addSterilisasiMedia)" class="bg-slate-800 text-white px-3 py-2 rounded text-sm">📷 Scan</button>
-        <button onclick="addSterilisasiMedia()" class="bg-blue-700 text-white px-4 py-2 rounded font-semibold">+ Sterilisasi</button>
-      </div>
-      <table class="w-full text-sm border mb-4">
-        <thead class="bg-slate-100">
-          <tr><th class="p-2 border">No Unik Media</th><th class="p-2 border">Autoclave</th><th class="p-2 border">Suhu / Tekanan</th><th class="p-2 border">Durasi</th></tr>
-        </thead>
-        <tbody id="sm_tableBody"></tbody>
-      </table>
-      <button onclick="stopAndSaveSterilisasiMedia()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg">Stop Durasi & Simpan Rekaman</button>
-    </section>
-
-    <!-- 8. CEK PH MEDIA -->
-    <section id="page-cek-ph" class="tab-hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-      <h2 class="text-xl font-bold mb-4 text-blue-900">Cek pH Media</h2>
-      <div class="space-y-3 mb-4">
-        <div>
-          <label class="text-xs font-semibold">No Unik Media</label>
-          <div class="flex gap-2 mt-1">
-            <input type="text" id="ph_noUnik" class="flex-1 border rounded px-3 py-2" />
-            <button onclick="openScanner('ph_noUnik')" class="bg-slate-800 text-white px-3 py-2 rounded text-sm">📷 Scan</button>
-          </div>
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Hasil pH</label>
-          <input type="number" step="0.01" id="ph_hasil" placeholder="7.20" class="w-full border rounded px-3 py-2 mt-1" />
-        </div>
-      </div>
-      <button onclick="saveCekPH()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg">Simpan Rekaman pH</button>
-    </section>
-
-    <!-- 9. INOKULASI -->
-    <section id="page-inokulasi" class="tab-hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-      <h2 class="text-xl font-bold mb-4 text-blue-900">Inokulasi</h2>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-slate-50 p-3 rounded-lg border">
-        <div>
-          <label class="text-xs font-semibold">No Unik Media (1x isi)</label>
-          <div class="flex gap-1 mt-1">
-            <input type="text" id="inok_noUnik" class="w-full border rounded px-2 py-1.5 text-sm" />
-            <button onclick="openScanner('inok_noUnik')" class="bg-slate-800 text-white px-2 rounded text-xs">📷</button>
-          </div>
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Faktor Pengenceran</label>
-          <select id="inok_pengenceran" class="w-full border rounded px-2 py-1.5 mt-1 text-sm"><option value="10^5">10^5</option><option value="10^10">10^10</option></select>
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Media Agar (1x isi)</label>
-          <div class="flex gap-1 mt-1">
-            <input type="text" id="inok_agar" class="w-full border rounded px-2 py-1.5 text-sm" />
-            <button onclick="openScanner('inok_agar')" class="bg-slate-800 text-white px-2 rounded text-xs">📷</button>
-          </div>
-        </div>
-      </div>
-      <div class="flex gap-2 mb-4">
-        <input type="text" id="inok_komposit" placeholder="Scan Kode Komposit..." class="flex-1 border rounded px-3 py-2" />
-        <button onclick="openScanner('inok_komposit', addInokulasi)" class="bg-slate-800 text-white px-3 py-2 rounded text-sm">📷 Scan</button>
-        <button onclick="addInokulasi()" class="bg-blue-700 text-white px-4 py-2 rounded font-semibold">+ Tambah</button>
-      </div>
-      <table class="w-full text-sm border mb-4">
-        <thead class="bg-slate-100">
-          <tr><th class="p-2 border">Kode Komposit</th><th class="p-2 border">No Unik Media</th><th class="p-2 border">Pengenceran</th><th class="p-2 border">Media Agar</th><th class="p-2 border">Durasi</th></tr>
-        </thead>
-        <tbody id="inok_tableBody"></tbody>
-      </table>
-      <button onclick="stopAndSaveInokulasi()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg">Stop Durasi & Simpan Rekaman</button>
-    </section>
-
-    <!-- 10. INKUBASI -->
-    <section id="page-inkubasi" class="tab-hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-      <h2 class="text-xl font-bold mb-4 text-blue-900">Inkubasi</h2>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 bg-slate-50 p-3 rounded-lg border">
-        <div>
-          <label class="text-xs font-semibold">Kode Inkubator</label>
-          <select id="ink_kode" class="w-full border rounded px-2.5 py-2 mt-1"><option value="IN001">IN001</option><option value="IN003">IN003</option></select>
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Suhu (°C)</label>
-          <input type="number" step="0.1" id="ink_suhu" placeholder="32.5" class="w-full border rounded px-2.5 py-2 mt-1" />
-        </div>
-      </div>
-      <div class="flex gap-2 mb-4">
-        <input type="text" id="ink_komposit" placeholder="Scan Kode Komposit..." class="flex-1 border rounded px-3 py-2" />
-        <button onclick="openScanner('ink_komposit', addInkubasi)" class="bg-slate-800 text-white px-3 py-2 rounded text-sm">📷 Scan</button>
-        <button onclick="addInkubasi()" class="bg-blue-700 text-white px-4 py-2 rounded font-semibold">+ Tambah</button>
-      </div>
-      <table class="w-full text-sm border mb-4">
-        <thead class="bg-slate-100">
-          <tr><th class="p-2 border">Kode Komposit</th><th class="p-2 border">Kode Inkubator</th><th class="p-2 border">Suhu</th><th class="p-2 border">Durasi</th></tr>
-        </thead>
-        <tbody id="ink_tableBody"></tbody>
-      </table>
-      <button onclick="stopAndSaveInkubasi()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg">Stop Durasi & Simpan Rekaman</button>
-    </section>
-
-    <!-- 11. PENCARIAN DATA -->
-    <section id="page-pencarian" class="tab-hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-      <h2 class="text-xl font-bold mb-4 text-emerald-800">Pencarian Rekaman Teknis (No. Material)</h2>
-      <div class="flex gap-2 mb-6">
-        <input type="text" id="search_noMaterial" placeholder="Masukkan / scan No. Material..." class="flex-1 border border-slate-300 rounded-lg px-3 py-2.5" />
-        <button onclick="openScanner('search_noMaterial', searchMaterialData)" class="bg-slate-800 text-white px-3 py-2 rounded-lg text-sm">📷</button>
-        <button onclick="searchMaterialData()" class="bg-emerald-700 hover:bg-emerald-600 text-white font-semibold px-5 py-2.5 rounded-lg">Cari</button>
-      </div>
-      <div id="searchResultContainer" class="space-y-4"></div>
-    </section>
-
-  </main>
-
-  <!-- PEMANGGILAN MODUL JAVASCRIPT TERPISAH -->
-  <script src="js/config.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/hardware.js"></script>
-  <script src="js/modules.js"></script>
-  <script src="js/search.js"></script>
-</body>
-</html>
+          <select id="sa_autocl
