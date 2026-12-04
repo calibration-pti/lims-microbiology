@@ -1,0 +1,8 @@
+.tab-hidden {
+  display: none;
+}
+
+body {
+  background-color: #f1f5f9;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
