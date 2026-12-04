@@ -32,6 +32,15 @@ async function handleLogin(e) {
   }
 }
 
+function showPage(pageId) {
+  document.querySelectorAll('main > section').forEach(sec => sec.classList.add('tab-hidden'));
+  document.getElementById('page-' + pageId).classList.remove('tab-hidden');
+
+  if (pageId === 'menu' && typeof resetDraftForms === 'function') {
+    resetDraftForms();
+  }
+}
+
 function logout() {
   APP_STATE.currentPIC = null;
   document.getElementById('appHeader').classList.add('hidden');
