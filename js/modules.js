@@ -1,24 +1,30 @@
 // Inisialisasi 5 baris sampel komposit & sinkronisasi timer saat load/refresh
 window.addEventListener('DOMContentLoaded', () => {
   const container = document.getElementById('ks_samplesContainer');
-  for (let i = 1; i <= 5; i++) {
-    container.innerHTML += `
-      <div class="p-3 border rounded-lg bg-slate-50 grid grid-cols-1 md:grid-cols-2 gap-2">
-        <div>
-          <label class="text-xs font-semibold">Sampel ${i} (No Material)</label>
-          <div class="flex gap-1 mt-1">
-            <input type="text" id="ks_mat_${i}" placeholder="Scan no material..." class="flex-1 border rounded px-2 py-1.5 text-sm bg-white" />
-            <button type="button" onclick="openScanner('ks_mat_${i}')" class="bg-slate-800 text-white px-2.5 rounded text-xs">📷</button>
+  if (container) {
+    for (let i = 1; i <= 5; i++) {
+      container.innerHTML += `
+        <div class="p-3 border rounded-lg bg-slate-50 grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold">Sampel ${i} (No Material)</label>
+            <div class="flex gap-1 mt-1">
+              <input type="text" id="ks_mat_${i}" name="x_ks_mat_${i}_310" placeholder="Scan no material..." class="flex-1 border rounded px-2 py-1.5 text-sm bg-white" />
+              <button type="button" onclick="openScanner('ks_mat_${i}')" class="bg-slate-800 text-white px-2.5 rounded text-xs">📷</button>
+            </div>
           </div>
-        </div>
-        <div>
-          <label class="text-xs font-semibold">Hasil Timbang ${i} (ESP32)</label>
-          <div class="flex gap-1 mt-1">
-            <input type="number" step="0.01" id="ks_berat_${i}" placeholder="0.00" class="flex-1 border rounded px-2 py-1.5 text-sm bg-white font-semibold" />
-            <button type="button" onclick="fetchESP32('ks_berat_${i}')" class="bg-blue-700 text-white px-2.5 rounded text-xs">⚖️ ESP32</button>
+          <div>
+            <label class="text-xs font-semibold">Hasil Timbang ${i} (ESP32)</label>
+            <div class="flex gap-1 mt-1">
+              <input type="number" step="0.01" id="ks_berat_${i}" name="x_ks_wt_${i}_320" placeholder="0.00" class="flex-1 border rounded px-2 py-1.5 text-sm bg-white font-semibold" />
+              <button type="button" onclick="fetchESP32('ks_berat_${i}')" class="bg-blue-700 text-white px-2.5 rounded text-xs">⚖️ ESP32</button>
+            </div>
           </div>
-        </div>
-      </div>`;
+        </div>`;
+    }
+  }
+
+  if (typeof applyAntiAutofillAttributes === 'function') {
+    applyAntiAutofillAttributes();
   }
 
   renderAllTimers();
@@ -31,6 +37,13 @@ function formatDuration(ms) {
   const m = String(Math.floor(sec / 60)).padStart(2, '0');
   const s = String(sec % 60).padStart(2, '0');
   return `${m}m ${s}s`;
+}
+
+function formatJamMenit(ms) {
+  const d = new Date(ms);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
 }
 
 function buildNoUnikMedia(lot, kode) {
@@ -57,7 +70,16 @@ function updateMenuDashboard() {
     greetingEl.innerText = `Hallo, ${APP_STATE.currentPIC || 'PIC'}`;
   }
 
-  const totalAlatPcs = APP_STATE.listSterilisasiAlat.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+  const totalAutoclavePcs = (APP_STATE.listSterilisasiAlat || []).reduce(
+    (sum, item) => sum + (Number(item.qty) || 0),
+    0
+  );
+  const totalOvenPcs = (APP_STATE.listSterilisasiOven || []).reduce(
+    (sum, item) => sum + (Number(item.qty) || 0),
+    0
+  );
+  const totalAlatPcs = totalAutoclavePcs + totalOvenPcs;
+
   const badgeAlat = document.getElementById('badgeSterilAlat');
   if (badgeAlat) {
     if (totalAlatPcs > 0) {
@@ -69,16 +91,19 @@ function updateMenuDashboard() {
   }
 
   const runningItems = [];
-  if (APP_STATE.listSterilisasiAlat.length > 0) {
-    runningItems.push(`Sterilisasi alat : ${totalAlatPcs} pcs`);
+  if ((APP_STATE.listSterilisasiAlat || []).length > 0) {
+    runningItems.push(`Sterilisasi Autoclave : ${totalAutoclavePcs} pcs`);
   }
-  if (APP_STATE.listSterilisasiMedia.length > 0) {
+  if ((APP_STATE.listSterilisasiOven || []).length > 0) {
+    runningItems.push(`Sterilisasi Oven : ${totalOvenPcs} pcs`);
+  }
+  if ((APP_STATE.listSterilisasiMedia || []).length > 0) {
     runningItems.push(`Sterilisasi media : ${APP_STATE.listSterilisasiMedia.length} item`);
   }
-  if (APP_STATE.listInokulasi.length > 0) {
+  if ((APP_STATE.listInokulasi || []).length > 0) {
     runningItems.push(`Inokulasi : ${APP_STATE.listInokulasi.length} sampel`);
   }
-  if (APP_STATE.listInkubasi.length > 0) {
+  if ((APP_STATE.listInkubasi || []).length > 0) {
     runningItems.push(`Inkubasi : ${APP_STATE.listInkubasi.length} sampel`);
   }
 
@@ -123,39 +148,65 @@ function runQuickSearchMaterial() {
 function renderAllTimers() {
   const now = Date.now();
 
-  document.getElementById('sa_tableBody').innerHTML = APP_STATE.listSterilisasiAlat.map(item => `
-    <tr>
-      <td class="p-2 border">${item.alat}</td>
-      <td class="p-2 border text-center">${item.qty}</td>
-      <td class="p-2 border text-center">${item.autoclave}</td>
-      <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
-      <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
-    </tr>`).join('');
+  const saBody = document.getElementById('sa_tableBody');
+  if (saBody) {
+    saBody.innerHTML = (APP_STATE.listSterilisasiAlat || []).map(item => `
+      <tr>
+        <td class="p-2 border">${item.alat}</td>
+        <td class="p-2 border text-center">${item.qty}</td>
+        <td class="p-2 border text-center">${item.autoclave}</td>
+        <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
+        <td class="p-2 border text-center font-mono text-xs">${formatJamMenit(item.startTime)}</td>
+        <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
+      </tr>`).join('');
+  }
 
-  document.getElementById('sm_tableBody').innerHTML = APP_STATE.listSterilisasiMedia.map(item => `
-    <tr>
-      <td class="p-2 border font-mono">${item.noUnik}</td>
-      <td class="p-2 border text-center">${item.autoclave}</td>
-      <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
-      <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
-    </tr>`).join('');
+  const ovBody = document.getElementById('ov_tableBody');
+  if (ovBody) {
+    ovBody.innerHTML = (APP_STATE.listSterilisasiOven || []).map(item => `
+      <tr>
+        <td class="p-2 border">${item.alat}</td>
+        <td class="p-2 border text-center">${item.qty}</td>
+        <td class="p-2 border text-center">${item.oven}</td>
+        <td class="p-2 border text-center">${item.suhu}°C</td>
+        <td class="p-2 border text-center font-mono text-xs">${formatJamMenit(item.startTime)}</td>
+        <td class="p-2 border text-center font-mono font-bold text-amber-700">${formatDuration(now - item.startTime)}</td>
+      </tr>`).join('');
+  }
 
-  document.getElementById('inok_tableBody').innerHTML = APP_STATE.listInokulasi.map(item => `
-    <tr>
-      <td class="p-2 border font-mono">${item.komposit}</td>
-      <td class="p-2 border font-mono">${item.noUnik}</td>
-      <td class="p-2 border text-center">${item.pengenceran}</td>
-      <td class="p-2 border">${item.agar}</td>
-      <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
-    </tr>`).join('');
+  const smBody = document.getElementById('sm_tableBody');
+  if (smBody) {
+    smBody.innerHTML = (APP_STATE.listSterilisasiMedia || []).map(item => `
+      <tr>
+        <td class="p-2 border font-mono">${item.noUnik}</td>
+        <td class="p-2 border text-center">${item.autoclave}</td>
+        <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
+        <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
+      </tr>`).join('');
+  }
 
-  document.getElementById('ink_tableBody').innerHTML = APP_STATE.listInkubasi.map(item => `
-    <tr>
-      <td class="p-2 border font-mono">${item.komposit}</td>
-      <td class="p-2 border text-center">${item.kode}</td>
-      <td class="p-2 border text-center">${item.suhu}°C</td>
-      <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
-    </tr>`).join('');
+  const inokBody = document.getElementById('inok_tableBody');
+  if (inokBody) {
+    inokBody.innerHTML = (APP_STATE.listInokulasi || []).map(item => `
+      <tr>
+        <td class="p-2 border font-mono">${item.komposit}</td>
+        <td class="p-2 border font-mono">${item.noUnik}</td>
+        <td class="p-2 border text-center">${item.pengenceran}</td>
+        <td class="p-2 border">${item.agar}</td>
+        <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
+      </tr>`).join('');
+  }
+
+  const inkBody = document.getElementById('ink_tableBody');
+  if (inkBody) {
+    inkBody.innerHTML = (APP_STATE.listInkubasi || []).map(item => `
+      <tr>
+        <td class="p-2 border font-mono">${item.komposit}</td>
+        <td class="p-2 border text-center">${item.kode}</td>
+        <td class="p-2 border text-center">${item.suhu}°C</td>
+        <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
+      </tr>`).join('');
+  }
 
   updateMenuDashboard();
 }
@@ -175,6 +226,15 @@ function resetDraftForms() {
   if (saQty) saQty.value = '';
   if (saAutoclave) saAutoclave.selectedIndex = 0;
   if (saAlat) saAlat.selectedIndex = 0;
+
+  const ovKode = document.getElementById('ov_kode');
+  const ovSuhu = document.getElementById('ov_suhu');
+  const ovAlat = document.getElementById('ov_alat');
+  const ovQty = document.getElementById('ov_qty');
+  if (ovKode) ovKode.selectedIndex = 0;
+  if (ovSuhu) ovSuhu.value = '';
+  if (ovAlat) ovAlat.selectedIndex = 0;
+  if (ovQty) ovQty.value = '';
 
   const ksKode = document.getElementById('ks_kodeKomposit');
   if (ksKode) ksKode.value = '';
@@ -243,7 +303,7 @@ function resetDraftForms() {
   updateMenuDashboard();
 }
 
-// 1. Sterilisasi Alat
+// 1a. Sterilisasi Alat — Autoclave
 function addSterilisasiAlat() {
   const alat = document.getElementById('sa_alat').value;
   const qty = document.getElementById('sa_qty').value;
@@ -258,7 +318,7 @@ function addSterilisasiAlat() {
 }
 
 async function stopAndSaveSterilisasiAlat() {
-  if (APP_STATE.listSterilisasiAlat.length === 0) return alert("Belum ada alat di tabel!");
+  if (APP_STATE.listSterilisasiAlat.length === 0) return alert("Belum ada alat di tabel Autoclave!");
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
   const rows = APP_STATE.listSterilisasiAlat.map(i => [
@@ -266,6 +326,33 @@ async function stopAndSaveSterilisasiAlat() {
   ]);
   if (await postToSheet('Sterilisasi_Alat', rows)) {
     APP_STATE.listSterilisasiAlat = [];
+    savePersistedState();
+    renderAllTimers();
+  }
+}
+
+// 1b. Sterilisasi Alat — Oven (Paralel)
+function addSterilisasiOven() {
+  const alat = document.getElementById('ov_alat').value;
+  const qty = document.getElementById('ov_qty').value;
+  const oven = document.getElementById('ov_kode').value;
+  const suhu = document.getElementById('ov_suhu').value;
+  if (!qty || !suhu) return alert("Lengkapi suhu dan jumlah alat untuk Oven!");
+  APP_STATE.listSterilisasiOven.push({ alat, qty, oven, suhu, startTime: Date.now() });
+  savePersistedState();
+  document.getElementById('ov_qty').value = '';
+  renderAllTimers();
+}
+
+async function stopAndSaveSterilisasiOven() {
+  if (APP_STATE.listSterilisasiOven.length === 0) return alert("Belum ada alat di tabel Oven!");
+  const now = Date.now();
+  const ts = new Date().toLocaleString('id-ID');
+  const rows = APP_STATE.listSterilisasiOven.map(i => [
+    ts, APP_STATE.currentPIC, i.oven, i.suhu, "-", i.alat, i.qty, formatDuration(now - i.startTime)
+  ]);
+  if (await postToSheet('Sterilisasi_Alat', rows)) {
+    APP_STATE.listSterilisasiOven = [];
     savePersistedState();
     renderAllTimers();
   }
