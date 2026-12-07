@@ -236,46 +236,101 @@
     </div>
 
     <!-- 3. STERILISASI ALAT -->
-    <section id="page-sterilisasi-alat" class="tab-hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-      <h2 class="text-xl font-bold mb-4 text-blue-900">Sterilisasi Alat</h2>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-slate-50 p-3 rounded-lg border">
-        <div>
-          <label class="text-xs font-semibold">Kode Autoclave (1x isi)</label>
-          <select id="sa_autoclave" name="x_sa_ac_201" class="w-full border rounded px-2.5 py-2 mt-1">
-            <option value="AC001">AC001</option><option value="AC002">AC002</option><option value="AC003">AC003</option>
-          </select>
+    <!-- 3. STERILISASI ALAT (AUTOCLAVE & OVEN PARALEL) -->
+    <section id="page-sterilisasi-alat" class="tab-hidden space-y-6">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="text-xl font-bold text-blue-900">Sterilisasi Alat — Autoclave</h2>
+          <span class="text-xs bg-blue-100 text-blue-900 font-semibold px-3 py-1 rounded-full">Bisa jalan bareng Oven</span>
         </div>
-        <div>
-          <label class="text-xs font-semibold">Suhu (°C) (1x isi)</label>
-          <input type="number" id="sa_suhu" name="x_sa_temp_202" placeholder="121" class="w-full border rounded px-2.5 py-2 mt-1" />
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-slate-50 p-3 rounded-lg border">
+          <div>
+            <label class="text-xs font-semibold">Kode Autoclave (1x isi)</label>
+            <select id="sa_autoclave" name="x_sa_ac_201" class="w-full border rounded px-2.5 py-2 mt-1">
+              <option value="AC001">AC001</option><option value="AC002">AC002</option><option value="AC003">AC003</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold">Suhu (°C) (1x isi)</label>
+            <input type="number" id="sa_suhu" name="x_sa_temp_202" placeholder="121" class="w-full border rounded px-2.5 py-2 mt-1" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold">Tekanan (atm/bar) (1x isi)</label>
+            <input type="number" step="0.1" id="sa_tekanan" name="x_sa_press_203" placeholder="1.5" class="w-full border rounded px-2.5 py-2 mt-1" />
+          </div>
         </div>
-        <div>
-          <label class="text-xs font-semibold">Tekanan (atm/bar) (1x isi)</label>
-          <input type="number" step="0.1" id="sa_tekanan" name="x_sa_press_203" placeholder="1.5" class="w-full border rounded px-2.5 py-2 mt-1" />
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end mb-4">
+          <div>
+            <label class="text-xs font-semibold">Nama Alat</label>
+            <select id="sa_alat" name="x_sa_tool_204" class="w-full border rounded px-2.5 py-2 mt-1">
+              <option value="Cawan Petri">Cawan Petri</option><option value="Botol">Botol</option><option value="Erlenmeyer">Erlenmeyer</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold">Jumlah Alat (Qty)</label>
+            <input type="number" id="sa_qty" name="x_sa_qty_205" placeholder="10" class="w-full border rounded px-2.5 py-2 mt-1" />
+          </div>
+          <button type="button" onclick="addSterilisasiAlat()" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg">+ Mulai Autoclave</button>
         </div>
+
+        <div class="overflow-x-auto mb-4">
+          <table class="w-full text-sm border">
+            <thead class="bg-slate-100">
+              <tr><th class="p-2 border">Nama Alat</th><th class="p-2 border">Qty</th><th class="p-2 border">Autoclave</th><th class="p-2 border">Suhu / Tekanan</th><th class="p-2 border">Mulai</th><th class="p-2 border">Durasi</th></tr>
+            </thead>
+            <tbody id="sa_tableBody"></tbody>
+          </table>
+        </div>
+
+        <button type="button" onclick="stopAndSaveSterilisasiAlat()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg">Stop Durasi & Simpan Autoclave</button>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end mb-4">
-        <div>
-          <label class="text-xs font-semibold">Nama Alat</label>
-          <select id="sa_alat" name="x_sa_tool_204" class="w-full border rounded px-2.5 py-2 mt-1">
-            <option value="Cawan Petri">Cawan Petri</option><option value="Botol">Botol</option><option value="Erlenmeyer">Erlenmeyer</option>
-          </select>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="text-xl font-bold text-amber-800">Sterilisasi Alat — Oven</h2>
+          <span class="text-xs bg-amber-100 text-amber-900 font-semibold px-3 py-1 rounded-full">Timer independen</span>
         </div>
-        <div>
-          <label class="text-xs font-semibold">Jumlah Alat (Qty)</label>
-          <input type="number" id="sa_qty" name="x_sa_qty_205" placeholder="10" class="w-full border rounded px-2.5 py-2 mt-1" />
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 bg-amber-50/60 p-3 rounded-lg border border-amber-200">
+          <div>
+            <label class="text-xs font-semibold">Kode Oven (1x isi)</label>
+            <select id="ov_kode" name="x_ov_code_211" class="w-full border rounded px-2.5 py-2 mt-1 bg-white">
+              <option value="OV001">OV001</option><option value="OV002">OV002</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold">Suhu (°C) (1x isi)</label>
+            <input type="number" id="ov_suhu" name="x_ov_temp_212" placeholder="170" class="w-full border rounded px-2.5 py-2 mt-1 bg-white" />
+          </div>
         </div>
-        <button type="button" onclick="addSterilisasiAlat()" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg">+ Mulai Sterilisasi Alat</button>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end mb-4">
+          <div>
+            <label class="text-xs font-semibold">Nama Alat</label>
+            <select id="ov_alat" name="x_ov_tool_213" class="w-full border rounded px-2.5 py-2 mt-1 bg-white">
+              <option value="Cawan Petri">Cawan Petri</option><option value="Botol">Botol</option><option value="Erlenmeyer">Erlenmeyer</option><option value="Pinset/Spatula">Pinset/Spatula</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold">Jumlah Alat (Qty)</label>
+            <input type="number" id="ov_qty" name="x_ov_qty_214" placeholder="10" class="w-full border rounded px-2.5 py-2 mt-1 bg-white" />
+          </div>
+          <button type="button" onclick="addSterilisasiOven()" class="bg-amber-700 hover:bg-amber-600 text-white font-semibold py-2 px-4 rounded-lg">+ Mulai Oven</button>
+        </div>
+
+        <div class="overflow-x-auto mb-4">
+          <table class="w-full text-sm border">
+            <thead class="bg-slate-100">
+              <tr><th class="p-2 border">Nama Alat</th><th class="p-2 border">Qty</th><th class="p-2 border">Oven</th><th class="p-2 border">Suhu</th><th class="p-2 border">Mulai</th><th class="p-2 border">Durasi</th></tr>
+            </thead>
+            <tbody id="ov_tableBody"></tbody>
+          </table>
+        </div>
+
+        <button type="button" onclick="stopAndSaveSterilisasiOven()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg">Stop Durasi & Simpan Oven</button>
       </div>
-      <div class="overflow-x-auto mb-4">
-        <table class="w-full text-sm border">
-          <thead class="bg-slate-100">
-            <tr><th class="p-2 border">Nama Alat</th><th class="p-2 border">Qty</th><th class="p-2 border">Autoclave</th><th class="p-2 border">Suhu / Tekanan</th><th class="p-2 border">Durasi Berjalan</th></tr>
-          </thead>
-          <tbody id="sa_tableBody"></tbody>
-        </table>
-      </div>
-      <button type="button" onclick="stopAndSaveSterilisasiAlat()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg">Stop Durasi & Simpan Rekaman</button>
     </section>
 
     <!-- 4. KOMPOSIT SAMPEL -->
