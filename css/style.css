@@ -105,3 +105,125 @@ body {
   margin-top: 4px;
   flex-shrink: 0;
 }
+
+/* LEMBAR LAPORAN A4 (PENCARIAN DATA & EXPORT PDF) */
+.a4-preview-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  padding: 8px 0;
+}
+
+.a4-sheet {
+  width: 210mm;
+  min-height: 296mm;
+  margin: 0 auto;
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  box-sizing: border-box;
+}
+
+.a4-header {
+  background-color: #4b428a;
+  color: #ffffff;
+  padding: 22px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.a4-body {
+  padding: 20px 28px;
+  flex: 1;
+}
+
+.a4-section-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+
+.a4-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  margin-bottom: 10px;
+}
+
+.a4-table th {
+  background-color: #4b428a;
+  color: #ffffff;
+  font-weight: 700;
+  padding: 7px 8px;
+  border: 1.5px solid #4b428a;
+  text-align: center;
+}
+
+.a4-table td {
+  padding: 7px 8px;
+  border: 1.5px solid #4b428a;
+  text-align: center;
+  color: #111827;
+  background-color: #ffffff;
+  vertical-align: top;
+}
+
+.a4-subdate-table {
+  width: 190px;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  margin-bottom: 16px;
+}
+
+.a4-subdate-table th {
+  background-color: #4b428a;
+  color: #ffffff;
+  font-weight: 700;
+  padding: 6px 8px;
+  border: 1.5px solid #4b428a;
+  text-align: center;
+}
+
+.a4-subdate-table td {
+  padding: 6px 8px;
+  border: 1.5px solid #4b428a;
+  text-align: center;
+  background-color: #ffffff;
+}
+
+.a4-trace-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin-bottom: 14px;
+}
+
+.a4-trace-table th {
+  background-color: #4b428a;
+  color: #ffffff;
+  font-weight: 700;
+  padding: 7px 8px;
+  text-align: center;
+  width: 33.33%;
+}
+
+.a4-trace-table td {
+  padding: 8px 10px;
+  text-align: center;
+  line-height: 1.55;
+  vertical-align: top;
+  color: #111827;
+}
+
+.a4-footer {
+  background-color: #4b428a;
+  height: 34px;
+  border-top-left-radius: 22px;
+  border-top-right-radius: 22px;
+  margin-top: 12px;
+}
