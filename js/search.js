@@ -1,51 +1,323 @@
+let currentSearchedMaterial = '';
+
 async function searchMaterialData() {
-  const noMat = document.getElementById('search_noMaterial').value.trim();
-  if (!noMat) return alert("Masukkan No Material!");
+  const noMatInput = document.getElementById('search_noMaterial');
+  const noMat = noMatInput ? noMatInput.value.trim() : '';
+  if (!noMat) return alert("Masukkan atau scan No. Material terlebih dahulu!");
+
   const container = document.getElementById('searchResultContainer');
-  container.innerHTML = `<p class="text-sm text-slate-500">Mencari riwayat rekaman teknis...</p>`;
+  const btnPdf = document.getElementById('btnDownloadPdfA4');
+  if (btnPdf) btnPdf.classList.add('hidden');
+
+  container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm font-semibold text-[#4b428a]">Mencari data traceability untuk <b>${escapeHtml(noMat)}</b>...</div>`;
 
   try {
-    const res = await fetch(`${CONFIG.GAS_URL}?action=searchMaterial&no_material=${encodeURIComponent(noMat)}`);
+    const res = await fetch(`${CONFIG.GAS_URL}?action=searchMaterial&noMaterial=${encodeURIComponent(noMat)}`);
     const data = await res.json();
+
     if (data.status !== 'success') {
-      container.innerHTML = `<div class="p-4 bg-red-50 text-red-700 rounded-lg border border-red-200">${data.message}</div>`;
+      container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm font-semibold text-red-600">${escapeHtml(data.message || 'Data tidak ditemukan.')}</div>`;
       return;
     }
 
-    container.innerHTML = `
-      <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
-        <h3 class="font-bold text-lg text-emerald-950">No. Material: ${data.no_material}</h3>
+    currentSearchedMaterial = noMat;
+    renderA4Report(noMat, data);
+    if (btnPdf) btnPdf.classList.remove('hidden');
+  } catch (err) {
+    container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm font-semibold text-red-600">Gagal mengambil data: ${escapeHtml(String(err))}</div>`;
+  }
+}
+
+function escapeHtml(val) {
+  if (val === null || val === undefined || val === '') return '-';
+  return String(val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function pickField(obj, keys, fallback = '-') {
+  if (!obj) return fallback;
+  for (const k of keys) {
+    if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== '') {
+      return obj[k];
+    }
+  }
+  return fallback;
+}
+
+function renderA4Report(noMaterial, data) {
+  const container = document.getElementById('searchResultContainer');
+
+  const kompositList = Array.isArray(data.komposit) ? data.komposit : [];
+  const inokulasiList = Array.isArray(data.inokulasi) ? data.inokulasi : [];
+  const inkubasiList = Array.isArray(data.inkubasi) ? data.inkubasi : [];
+
+  // 1. Baris Komposit Sampel
+  const kompositRows = kompositList.length > 0
+    ? kompositList.map(r => `
+        <tr>
+          <td>${escapeHtml(pickField(r, ['kodeKomposit', 'kode_komposit', 'Kode_Komposit', 'kode']))}</td>
+          <td>${escapeHtml(pickField(r, ['hasilTimbang', 'berat', 'Hasil_Timbang', 'hasil_timbang']))}</td>
+          <td>${escapeHtml(pickField(r, ['pic', 'PIC']))}</td>
+          <td>${escapeHtml(pickField(r, ['timestamp', 'tanggal', 'Timestamp', 'Tanggal']))}</td>
+        </tr>`).join('')
+    : `<tr><td colspan="4" style="color:#64748b;">Tidak ada data komposit sampel</td></tr>`;
+
+  // 2. Baris Inokulasi + Tanggal & waktu
+  const inokulasiRows = inokulasiList.length > 0
+    ? inokulasiList.map(r => `
+        <tr>
+          <td>${escapeHtml(pickField(r, ['noUnikMedia', 'mediaPelarut', 'No_Unik_Media', 'noUnik']))}</td>
+          <td>${escapeHtml(pickField(r, ['pengenceran', 'faktorPengenceran', 'Faktor_Pengenceran']))}</td>
+          <td>${escapeHtml(pickField(r, ['mediaAgar', 'Media_Agar', 'agar']))}</td>
+          <td>${escapeHtml(pickField(r, ['durasi', 'Durasi']))}</td>
+          <td>${escapeHtml(pickField(r, ['pic', 'PIC']))}</td>
+        </tr>`).join('')
+    : `<tr><td colspan="5" style="color:#64748b;">Tidak ada data inokulasi</td></tr>`;
+
+  const inokulasiDateText = inokulasiList.length > 0
+    ? inokulasiList.map(r => escapeHtml(pickField(r, ['timestamp', 'tanggal', 'Timestamp', 'Tanggal']))).join('<br/>')
+    : '-';
+
+  // 3. Baris Inkubasi
+  const inkubasiRows = inkubasiList.length > 0
+    ? inkubasiList.map(r => {
+        const suhuRaw = pickField(r, ['suhu', 'Suhu'], '-');
+        const suhuTxt = suhuRaw !== '-' && !String(suhuRaw).includes('°') ? `${suhuRaw}°C` : suhuRaw;
+        const tekananRaw = pickField(r, ['tekanan', 'Tekanan'], '-');
+        return `
+          <tr>
+            <td>${escapeHtml(pickField(r, ['kodeInkubator', 'inkubator', 'Kode_Inkubator', 'kode']))}</td>
+            <td>${escapeHtml(suhuTxt)}</td>
+            <td>${escapeHtml(tekananRaw)}</td>
+            <td>${escapeHtml(pickField(r, ['durasi', 'Durasi']))}</td>
+            <td>${escapeHtml(pickField(r, ['pic', 'PIC']))}</td>
+            <td>${escapeHtml(pickField(r, ['timestamp', 'tanggal', 'Timestamp', 'Tanggal']))}</td>
+          </tr>`;
+      }).join('')
+    : `<tr><td colspan="6" style="color:#64748b;">Tidak ada data inkubasi</td></tr>`;
+
+  // 4. Traceability Media (bisa berupa array data.mediaTrace atau objek map berdasarkan No Unik Media)
+  const mediaBlocks = buildTraceabilityMediaBlocks(data, inokulasiList);
+
+  container.innerHTML = `
+    <div id="a4ReportSheet" class="a4-sheet">
+      <div>
+        <!-- HEADER UNGU A4 -->
+        <div class="a4-header">
+          <div>
+            <div style="font-size:22px;font-weight:900;letter-spacing:0.5px;line-height:1.15;">REKAMAN TEKNIS</div>
+            <div style="font-size:21px;font-weight:900;color:#f5d033;line-height:1.15;">Lab Mikrobiologi</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:18px;font-weight:800;line-height:1.2;">No. Material</div>
+            <div style="font-size:20px;font-weight:900;color:#f5d033;line-height:1.2;">${escapeHtml(noMaterial)}</div>
+          </div>
+        </div>
+
+        <!-- ISI DOKUMEN -->
+        <div class="a4-body">
+          <!-- Komposit sampel -->
+          <div class="a4-section-title">Komposit sampel</div>
+          <table class="a4-table" style="margin-bottom:16px;">
+            <thead>
+              <tr>
+                <th>Kode komposit</th>
+                <th>Hasil timbang (g)</th>
+                <th>PIC</th>
+                <th>Tanggal &amp; waktu</th>
+              </tr>
+            </thead>
+            <tbody>${kompositRows}</tbody>
+          </table>
+
+          <!-- Inokulasi -->
+          <div class="a4-section-title">Inokulasi</div>
+          <table class="a4-table">
+            <thead>
+              <tr>
+                <th>Media pelarut</th>
+                <th>Pengenceran</th>
+                <th>Media agar</th>
+                <th>Durasi</th>
+                <th>PIC</th>
+              </tr>
+            </thead>
+            <tbody>${inokulasiRows}</tbody>
+          </table>
+
+          <table class="a4-subdate-table">
+            <thead>
+              <tr><th>Tanggal &amp; waktu</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>${inokulasiDateText}</td></tr>
+            </tbody>
+          </table>
+
+          <!-- Inkubasi -->
+          <div class="a4-section-title">Inkubasi</div>
+          <table class="a4-table" style="margin-bottom:22px;">
+            <thead>
+              <tr>
+                <th>Inkubator</th>
+                <th>Suhu</th>
+                <th>Tekanan</th>
+                <th>Durasi</th>
+                <th>PIC</th>
+                <th>Tanggal &amp; waktu</th>
+              </tr>
+            </thead>
+            <tbody>${inkubasiRows}</tbody>
+          </table>
+
+          <!-- Traceability Media -->
+          <div class="a4-section-title" style="font-size:16px;margin-bottom:10px;">Traceability Media</div>
+          ${mediaBlocks}
+        </div>
       </div>
 
-      <div class="border rounded-lg p-3">
-        <h4 class="font-bold text-blue-900 mb-2">1. Komposit Sampel</h4>
-        ${data.komposit.map(k => `<div class="text-sm border-b py-1">Kode Komposit: <b>${k.kode_komposit}</b> | Timbang: <b>${k.hasil_timbang} g</b> | PIC: ${k.pic} | Waktu: ${k.timestamp}</div>`).join('')}
-      </div>
+      <!-- FOOTER LENGKUNG UNGU -->
+      <div class="a4-footer"></div>
+    </div>
+  `;
+}
 
-      <div class="border rounded-lg p-3">
-        <h4 class="font-bold text-blue-900 mb-2">2. Inokulasi</h4>
-        ${data.inokulasi.length ? data.inokulasi.map(i => `<div class="text-sm border-b py-1">No Unik Media: <b>${i.no_unik_media}</b> | Pengenceran: ${i.faktor_pengenceran} | Agar: ${i.media_agar} | Durasi: <b>${i.durasi}</b> | PIC: ${i.pic} | Waktu: ${i.timestamp}</div>`).join('') : '<p class="text-xs text-slate-400">Belum ada data inokulasi</p>'}
-      </div>
+function buildTraceabilityMediaBlocks(data, inokulasiList) {
+  // Kumpulkan daftar media unik dari response backend (data.mediaTrace) atau dari inokulasiList
+  let traceItems = [];
 
-      <div class="border rounded-lg p-3">
-        <h4 class="font-bold text-blue-900 mb-2">3. Inkubasi</h4>
-        ${data.inkubasi.length ? data.inkubasi.map(ink => `<div class="text-sm border-b py-1">Inkubator: <b>${ink.kode_inkubator}</b> | Suhu: ${ink.suhu}°C | Durasi: <b>${ink.durasi}</b> | PIC: ${ink.pic} | Waktu: ${ink.timestamp}</div>`).join('') : '<p class="text-xs text-slate-400">Belum ada data inkubasi</p>'}
-      </div>
+  if (Array.isArray(data.mediaTrace) && data.mediaTrace.length > 0) {
+    traceItems = data.mediaTrace;
+  } else {
+    const uniqueIds = new Set();
+    inokulasiList.forEach(item => {
+      const pelarut = pickField(item, ['noUnikMedia', 'mediaPelarut', 'No_Unik_Media', 'noUnik'], '');
+      const agar = pickField(item, ['mediaAgar', 'Media_Agar', 'agar'], '');
+      if (pelarut && pelarut !== '-') uniqueIds.add(pelarut);
+      if (agar && agar !== '-') uniqueIds.add(agar);
+    });
 
-      <div class="border rounded-lg p-3 bg-slate-50">
-        <h4 class="font-bold text-indigo-900 mb-2">4. Media yang Digunakan (Traceability Media)</h4>
-        <p class="text-xs font-bold mt-2">Cek pH Media:</p>
-        ${data.media_used.ph.map(p => `<div class="text-sm">No Unik: <b>${p.no_unik_media}</b> | pH: <b>${p.hasil_pH}</b></div>`).join('') || '<span class="text-xs text-slate-400">-</span>'}
-        
-        <p class="text-xs font-bold mt-2">Pembuatan Media (Penimbangan & Pelarutan):</p>
-        ${data.media_used.penimbangan.map(tm => `<div class="text-sm">Tgl: ${tm.timestamp} | Timbang: <b>${tm.hasil_timbang} g</b> | PIC: ${tm.pic}</div>`).join('') || '<span class="text-xs text-slate-400">-</span>'}
-        ${data.media_used.pelarutan.map(pl => `<div class="text-sm">Aquades: <b>${pl.kode_aquades}</b> | Volume: <b>${pl.volume} mL</b> | PIC: ${pl.pic}</div>`).join('') || ''}
+    const timbangList = Array.isArray(data.penimbangan) ? data.penimbangan : [];
+    const larutList = Array.isArray(data.pelarutan) ? data.pelarutan : [];
+    const sterilList = Array.isArray(data.sterilisasiMedia) ? data.sterilisasiMedia : [];
+    const phList = Array.isArray(data.cekPH) ? data.cekPH : [];
 
-        <p class="text-xs font-bold mt-2">Sterilisasi Media:</p>
-        ${data.media_used.sterilisasi.map(sm => `<div class="text-sm">Tgl: ${sm.timestamp} | Autoclave: <b>${sm.autoclave}</b> | Suhu: ${sm.suhu}°C | Tekanan: ${sm.tekanan} | PIC: ${sm.pic}</div>`).join('') || '<span class="text-xs text-slate-400">-</span>'}
+    uniqueIds.forEach(id => {
+      const t = timbangList.find(x => pickField(x, ['noUnik', 'noUnikMedia', 'No_Unik_Media'], '') === id) || timbangList[0] || {};
+      const l = larutList.find(x => pickField(x, ['noUnik', 'noUnikMedia', 'No_Unik_Media'], '') === id) || larutList[0] || {};
+      const s = sterilList.find(x => pickField(x, ['noUnik', 'noUnikMedia', 'No_Unik_Media'], '') === id) || sterilList[0] || {};
+      const p = phList.find(x => pickField(x, ['noUnik', 'noUnikMedia', 'No_Unik_Media'], '') === id) || phList[0] || {};
+
+      traceItems.push({
+        label: 'Media pelarut',
+        noUnikMedia: id,
+        pembuatan: {
+          tanggal: pickField(l, ['timestamp', 'tanggal', 'Timestamp'], pickField(t, ['timestamp', 'tanggal', 'Timestamp'], '-')),
+          kadar: pickField(t, ['hasilTimbang', 'berat', 'Hasil_Timbang'], '-'),
+          aquades: pickField(l, ['kodeAquades', 'aquades', 'Kode_Aquades'], '-'),
+          volume: pickField(l, ['volume', 'Volume'], '-'),
+          pic: pickField(l, ['pic', 'PIC'], pickField(t, ['pic', 'PIC'], '-'))
+        },
+        sterilisasi: {
+          tanggal: pickField(s, ['timestamp', 'tanggal', 'Timestamp'], '-'),
+          autoclave: pickField(s, ['kodeAutoclave', 'autoclave', 'Kode_Autoclave'], '-'),
+          suhu: pickField(s, ['suhu', 'Suhu'], '-'),
+          tekanan: pickField(s, ['tekanan', 'Tekanan'], '-'),
+          durasi: pickField(s, ['durasi', 'Durasi'], '-'),
+          pic: pickField(s, ['pic', 'PIC'], '-')
+        },
+        cekPH: {
+          tanggal: pickField(p, ['timestamp', 'tanggal', 'Timestamp'], '-'),
+          nilaiPH: pickField(p, ['hasilPH', 'nilaiPH', 'Hasil_pH', 'ph'], '-'),
+          pic: pickField(p, ['pic', 'PIC'], '-')
+        }
+      });
+    });
+  }
+
+  if (traceItems.length === 0) {
+    return `<div style="font-size:12px;color:#64748b;">Tidak ada data traceability media terkait.</div>`;
+  }
+
+  return traceItems.map((m, idx) => {
+    const label = m.label || (idx === 0 ? 'Media pelarut' : 'Media agar');
+    const kodeMedia = pickField(m, ['noUnikMedia', 'noUnik', 'kode'], '-');
+    const pm = m.pembuatan || {};
+    const sm = m.sterilisasi || {};
+    const ph = m.cekPH || {};
+
+    const kadarTxt = pm.kadar && pm.kadar !== '-' && !String(pm.kadar).includes('g') ? `${pm.kadar} g` : (pm.kadar || '-');
+    const volTxt = pm.volume && pm.volume !== '-' && !String(pm.volume).includes('mL') ? `${pm.volume}mL` : (pm.volume || '-');
+    const suhuTxt = sm.suhu && sm.suhu !== '-' && !String(sm.suhu).includes('°') ? `${sm.suhu} °C` : (sm.suhu || '-');
+    const tekTxt = sm.tekanan && sm.tekanan !== '-' && !String(sm.tekanan).includes('atm') ? `${sm.tekanan} atm` : (sm.tekanan || '-');
+
+    return `
+      <div style="margin-bottom:14px;">
+        <div style="font-size:13px;font-weight:800;color:#0f172a;">${escapeHtml(label)}</div>
+        <div style="font-size:14px;font-weight:800;color:#4b428a;margin-bottom:8px;">${escapeHtml(kodeMedia)}</div>
+
+        <table class="a4-trace-table">
+          <thead>
+            <tr>
+              <th>Pembuatan Media</th>
+              <th>Sterilisasi Media</th>
+              <th>Cek pH Media</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                Tanggal : ${escapeHtml(pm.tanggal || '-')}<br/>
+                Kadar : ${escapeHtml(kadarTxt)}<br/>
+                Aquades pelarut : ${escapeHtml(pm.aquades || '-')}<br/>
+                Volume total : ${escapeHtml(volTxt)}<br/>
+                PIC : ${escapeHtml(pm.pic || '-')}
+              </td>
+              <td>
+                Tanggal : ${escapeHtml(sm.tanggal || '-')}<br/>
+                Autoclave : ${escapeHtml(sm.autoclave || '-')}<br/>
+                Suhu : ${escapeHtml(suhuTxt)}<br/>
+                Tekanan : ${escapeHtml(tekTxt)}<br/>
+                Durasi : ${escapeHtml(sm.durasi || '-')}<br/>
+                PIC : ${escapeHtml(sm.pic || '-')}
+              </td>
+              <td>
+                Tanggal : ${escapeHtml(ph.tanggal || '-')}<br/>
+                Nilai pH : ${escapeHtml(ph.nilaiPH || '-')}<br/>
+                PIC : ${escapeHtml(ph.pic || '-')}
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     `;
-  } catch (err) {
-    container.innerHTML = `<p class="text-red-600 text-sm">Error: ${err}</p>`;
-  }
+  }).join('');
+}
+
+function downloadSearchReportPDF() {
+  const sheet = document.getElementById('a4ReportSheet');
+  if (!sheet) return alert('Cari data terlebih dahulu sebelum mengunduh PDF!');
+
+  const btnPdf = document.getElementById('btnDownloadPdfA4');
+  if (btnPdf) btnPdf.innerText = 'Membuat PDF...';
+
+  const cleanMat = (currentSearchedMaterial || 'Rekaman_Teknis').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const opt = {
+    margin: 0,
+    filename: `Rekaman_Teknis_${cleanMat}.pdf`,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  };
+
+  html2pdf()
+    .set(opt)
+    .from(sheet)
+    .save()
+    .finally(() => {
+      if (btnPdf) btnPdf.innerText = '⬇ Download PDF A4';
+    });
 }
