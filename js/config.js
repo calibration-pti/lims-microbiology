@@ -6,6 +6,7 @@ const CONFIG = {
 const DEFAULT_STATE = {
   currentPIC: null,
   listSterilisasiAlat: [],
+  listSterilisasiOven: [],
   listSterilisasiMedia: [],
   listInokulasi: [],
   listInkubasi: []
@@ -19,6 +20,7 @@ function loadPersistedState() {
     return {
       currentPIC: parsed.currentPIC || null,
       listSterilisasiAlat: Array.isArray(parsed.listSterilisasiAlat) ? parsed.listSterilisasiAlat : [],
+       listSterilisasiOven: Array.isArray(parsed.listSterilisasiOven) ? parsed.listSterilisasiOven : [],
       listSterilisasiMedia: Array.isArray(parsed.listSterilisasiMedia) ? parsed.listSterilisasiMedia : [],
       listInokulasi: Array.isArray(parsed.listInokulasi) ? parsed.listInokulasi : [],
       listInkubasi: Array.isArray(parsed.listInkubasi) ? parsed.listInkubasi : []
@@ -33,6 +35,7 @@ function savePersistedState() {
     const toSave = {
       currentPIC: APP_STATE.currentPIC,
       listSterilisasiAlat: APP_STATE.listSterilisasiAlat,
+      listSterilisasiOven: APP_STATE.listSterilisasiOven,
       listSterilisasiMedia: APP_STATE.listSterilisasiMedia,
       listInokulasi: APP_STATE.listInokulasi,
       listInkubasi: APP_STATE.listInkubasi
