@@ -3,8 +3,11 @@ let isHandlingPopState = false;
 function applyAuthenticatedUI(picName) {
   const displayPic = document.getElementById('displayPIC');
   const menuGreeting = document.getElementById('menuGreeting');
+  const subGreeting = document.getElementById('subpageGreeting');
+
   if (displayPic) displayPic.innerText = picName;
   if (menuGreeting) menuGreeting.innerText = `Hallo, ${picName}`;
+  if (subGreeting) subGreeting.innerText = `Hallo, ${picName}`;
 
   document.querySelectorAll('.subpage-pic-name').forEach(el => {
     el.innerText = picName || '-';
@@ -29,7 +32,13 @@ function showPage(pageId, fromPopState = false) {
 
   if (pageId === 'menu') {
     if (typeof resetDraftForms === 'function') resetDraftForms();
-    if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
+    if (typeof renderAllTimers === 'function') {
+      renderAllTimers();
+    } else if (typeof updateMenuDashboard === 'function') {
+      updateMenuDashboard();
+    }
+  } else if (typeof updateMenuDashboard === 'function') {
+    updateMenuDashboard();
   }
 
   if (!fromPopState && !isHandlingPopState) {
