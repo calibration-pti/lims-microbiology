@@ -5,6 +5,10 @@ function applyAuthenticatedUI(picName) {
   const menuGreeting = document.getElementById('menuGreeting');
   if (displayPic) displayPic.innerText = picName;
   if (menuGreeting) menuGreeting.innerText = `Hallo, ${picName}`;
+
+  document.querySelectorAll('.subpage-pic-name').forEach(el => {
+    el.innerText = picName || '-';
+  });
 }
 
 function showPage(pageId, fromPopState = false) {
