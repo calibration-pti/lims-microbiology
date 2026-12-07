@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body class="text-slate-800" autocomplete="off">
@@ -663,10 +664,13 @@
               <button type="button" onclick="openScanner('search_noMaterial', searchMaterialData)" class="btn-theme-yellow px-3.5 py-2 text-xs sm:text-sm shrink-0">📷</button>
             </div>
           </div>
-          <button type="button" onclick="searchMaterialData()" class="btn-theme-green w-full py-2.5 text-sm sm:text-base">Cari Rekaman</button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button type="button" onclick="searchMaterialData()" class="btn-theme-green w-full py-2.5 text-sm sm:text-base">Cari Rekaman</button>
+            <button type="button" id="btnDownloadPdfA4" onclick="downloadSearchReportPDF()" class="hidden btn-theme-yellow w-full py-2.5 text-sm sm:text-base">⬇ Download PDF A4</button>
+          </div>
         </div>
 
-        <div id="searchResultContainer" class="space-y-4"></div>
+        <div id="searchResultContainer" class="a4-preview-wrapper"></div>
       </div>
 
       <div class="subpage-footer px-5 py-3.5 flex justify-between items-center">
