@@ -96,3 +96,12 @@ body {
   word-break: break-word;
   hyphens: auto;
 }
+
+.menu-tile-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  display: block;
+  margin-top: 4px;
+  flex-shrink: 0;
+}
