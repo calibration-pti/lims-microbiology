@@ -86,12 +86,10 @@ function renderA4Report(noMaterial, data) {
     ? inkubasiList.map(r => {
         const suhuRaw = pickField(r, ['suhu', 'Suhu'], '-');
         const suhuTxt = suhuRaw !== '-' && !String(suhuRaw).includes('°') ? `${suhuRaw}°C` : suhuRaw;
-        const tekananRaw = pickField(r, ['tekanan', 'Tekanan'], '-');
         return `
           <tr>
             <td>${escapeHtml(pickField(r, ['kodeInkubator', 'inkubator', 'Kode_Inkubator', 'kode']))}</td>
             <td>${escapeHtml(suhuTxt)}</td>
-            <td>${escapeHtml(tekananRaw)}</td>
             <td>${escapeHtml(pickField(r, ['durasi', 'Durasi']))}</td>
             <td>${escapeHtml(pickField(r, ['pic', 'PIC']))}</td>
             <td>${escapeHtml(pickField(r, ['timestamp', 'tanggal', 'Timestamp', 'Tanggal']))}</td>
@@ -164,7 +162,6 @@ function renderA4Report(noMaterial, data) {
               <tr>
                 <th>Inkubator</th>
                 <th>Suhu</th>
-                <th>Tekanan</th>
                 <th>Durasi</th>
                 <th>PIC</th>
                 <th>Tanggal &amp; waktu</th>
