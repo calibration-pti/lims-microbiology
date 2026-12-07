@@ -70,6 +70,21 @@ function updateMenuDashboard() {
     greetingEl.innerText = `Hallo, ${APP_STATE.currentPIC || 'PIC'}`;
   }
 
+  const subGreeting = document.getElementById('subpageGreeting');
+  if (subGreeting) {
+    subGreeting.innerText = `Hallo, ${APP_STATE.currentPIC || 'PIC'}`;
+  }
+
+  const subBellBadge = document.getElementById('subpageBellBadge');
+  if (subBellBadge) {
+    if (runningItems.length > 0) {
+      subBellBadge.innerText = runningItems.length;
+      subBellBadge.classList.remove('hidden');
+    } else {
+      subBellBadge.classList.add('hidden');
+    }
+  }
+
   const totalAutoclavePcs = (APP_STATE.listSterilisasiAlat || []).reduce(
     (sum, item) => sum + (Number(item.qty) || 0),
     0
