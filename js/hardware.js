@@ -18,6 +18,12 @@ const NEXT_FOCUS_MAP = {
   inok_agar: 'inok_komposit'
 };
 
+// Pemetaan otomatis pindah ke kolom berikutnya saat mengetik manual lalu tekan Enter
+const MANUAL_ENTER_NEXT_MAP = {
+  pm_kode: 'pm_berat',
+  pl_kode: 'pl_volume'
+};
+
 // Pemetaan otomatis aksi tambah ke tabel / cari data setelah scan
 const AUTO_ACTION_MAP = {
   sm_noUnik: () => {
@@ -157,3 +163,20 @@ async function fetchESP32(targetInputId) {
     alert("Gagal membaca ESP32: " + err);
   }
 }
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  const active = document.activeElement;
+  if (!active || !active.id) return;
+  if (active.id === 'loginRfid') return;
+
+  const nextId = MANUAL_ENTER_NEXT_MAP[active.id];
+  if (nextId) {
+    event.preventDefault();
+    const nextEl = document.getElementById(nextId);
+    if (nextEl) {
+      nextEl.removeAttribute('readonly');
+      nextEl.focus();
+    }
+  }
+});
