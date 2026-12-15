@@ -2,7 +2,6 @@ let lastScannedText = '';
 let lastScannedAt = 0;
 const SCAN_COOLDOWN_MS = 1000;
 
-// Pemetaan otomatis pindah ke kolom berikutnya setelah scan
 const NEXT_FOCUS_MAP = {
   ks_kodeKomposit: 'ks_mat_1',
   ks_mat_1: 'ks_berat_1',
@@ -18,13 +17,11 @@ const NEXT_FOCUS_MAP = {
   inok_agar: 'inok_komposit'
 };
 
-// Pemetaan otomatis pindah ke kolom berikutnya saat mengetik manual lalu tekan Enter
 const MANUAL_ENTER_NEXT_MAP = {
   pm_kode: 'pm_berat',
   pl_kode: 'pl_volume'
 };
 
-// Pemetaan otomatis aksi tambah ke tabel / cari data setelah scan
 const AUTO_ACTION_MAP = {
   sm_noUnik: () => {
     if (typeof addSterilisasiMedia === 'function') addSterilisasiMedia();
@@ -43,29 +40,29 @@ const AUTO_ACTION_MAP = {
   }
 };
 
-function focusNextOrEnter(currentInputId, explicitNextId = null) {
-  const nextId = explicitNextId || NEXT_FOCUS_MAP[currentInputId] || null;
-  if (nextId) {
-    setTimeout(() => {
-      const nextEl = document.getElementById(nextId);
-      if (nextEl) {
-        nextEl.removeAttribute('readonly');
-        nextEl.focus();
-      }
-    }, 120);
-    return;
+function focusInputNow(inputId) {
+  if (!inputId) return;
+  const el = document.getElementById(inputId);
+  if (!el) return;
+  el.removeAttribute('readonly');
+  el.disabled = false;
+  el.focus();
+  if (typeof el.select === 'function' && el.type !== 'number') {
+    el.select();
   }
+}
 
-  const curEl = document.getElementById(currentInputId);
-  if (curEl) {
-    curEl.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'Enter',
-      code: 'Enter',
-      keyCode: 13,
-      which: 13,
-      bubbles: true
-    }));
+function runAfterScanOrEnter(inputId, explicitNextId = null) {
+  const nextId = explicitNextId || NEXT_FOCUS_MAP[inputId] || null;
+  if (nextId) {
+    focusInputNow(nextId);
+    return true;
   }
+  if (typeof AUTO_ACTION_MAP[inputId] === 'function') {
+    AUTO_ACTION_MAP[inputId]();
+    return true;
+  }
+  return false;
 }
 
 function openScanner(targetInputId, callbackAfterScan = null, keepOpen = false, nextFocusId = null) {
@@ -93,7 +90,7 @@ function openScanner(targetInputId, callbackAfterScan = null, keepOpen = false, 
 function startQrStream(targetInputId, callbackAfterScan, keepOpen, nextFocusId) {
   APP_STATE.html5QrCode = new Html5Qrcode("reader");
   APP_STATE.html5QrCode.start(
-    { facingMode: "user" },
+    { facingMode: "environment" },
     { fps: 10, qrbox: { width: 250, height: 150 } },
     (decodedText) => {
       const cleanText = String(decodedText || '').trim();
@@ -118,15 +115,16 @@ function startQrStream(targetInputId, callbackAfterScan, keepOpen, nextFocusId) 
         closeScanner();
       }
 
-      if (typeof callbackAfterScan === 'function') {
-        callbackAfterScan(cleanText);
-      } else if (AUTO_ACTION_MAP[targetInputId]) {
-        AUTO_ACTION_MAP[targetInputId](cleanText);
-      }
-
-      if (!keepOpen) {
-        focusNextOrEnter(targetInputId, nextFocusId);
-      }
+      setTimeout(() => {
+        if (typeof callbackAfterScan === 'function') {
+          callbackAfterScan(cleanText);
+        }
+        if (!keepOpen) {
+          runAfterScanOrEnter(targetInputId, nextFocusId);
+        } else if (typeof AUTO_ACTION_MAP[targetInputId] === 'function') {
+          AUTO_ACTION_MAP[targetInputId](cleanText);
+        }
+      }, keepOpen ? 50 : 180);
     },
     () => {}
   ).catch(err => {
@@ -170,13 +168,21 @@ document.addEventListener('keydown', (event) => {
   if (!active || !active.id) return;
   if (active.id === 'loginRfid') return;
 
-  const nextId = MANUAL_ENTER_NEXT_MAP[active.id];
-  if (nextId) {
+  const manualNextId = MANUAL_ENTER_NEXT_MAP[active.id];
+  if (manualNextId) {
     event.preventDefault();
-    const nextEl = document.getElementById(nextId);
-    if (nextEl) {
-      nextEl.removeAttribute('readonly');
-      nextEl.focus();
-    }
+    focusInputNow(manualNextId);
+    return;
+  }
+
+  if (NEXT_FOCUS_MAP[active.id]) {
+    event.preventDefault();
+    focusInputNow(NEXT_FOCUS_MAP[active.id]);
+    return;
+  }
+
+  if (typeof AUTO_ACTION_MAP[active.id] === 'function') {
+    event.preventDefault();
+    AUTO_ACTION_MAP[active.id]();
   }
 });
