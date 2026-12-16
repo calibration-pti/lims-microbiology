@@ -265,6 +265,11 @@ function resetDraftForms() {
     if (berat) berat.value = '';
   }
 
+  const ssKode = document.getElementById('ss_kodeKomposit');
+  const ssBerat = document.getElementById('ss_berat');
+  if (ssKode) ssKode.value = '';
+  if (ssBerat) ssBerat.value = '';
+
   const pmLot = document.getElementById('pm_lot');
   const pmKode = document.getElementById('pm_kode');
   const pmBerat = document.getElementById('pm_berat');
@@ -402,6 +407,18 @@ async function saveKompositSampel() {
       document.getElementById(`ks_mat_${i}`).value = '';
       document.getElementById(`ks_berat_${i}`).value = '';
     }
+  }
+}
+
+// Sub-sampling
+async function saveSubSampling() {
+  const kode = document.getElementById('ss_kodeKomposit').value.trim();
+  const berat = document.getElementById('ss_berat').value;
+  if (!kode || !berat) return alert("Lengkapi Kode Komposit dan Hasil Timbang!");
+  const ts = new Date().toLocaleString('id-ID');
+  if (await postToSheet('Sub_Sampling', [[ts, APP_STATE.currentPIC, kode, berat]])) {
+    document.getElementById('ss_kodeKomposit').value = '';
+    document.getElementById('ss_berat').value = '';
   }
 }
 
