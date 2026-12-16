@@ -634,6 +634,11 @@ Keluar
 </div>
 </div>
 
+<div id="inok_uniqueResultBox" class="hidden mt-4 p-3.5 rounded-2xl border-2 border-dashed border-[#4b428a] bg-white text-center">
+  <div class="text-xs font-semibold text-slate-500">Kode Unik Batch Inokulasi Tersimpan:</div>
+  <div id="inok_uniqueCodeText" class="font-mono font-extrabold text-base sm:text-lg text-[#2d275c] mt-0.5">-</div>
+</div>
+
 <div class="subpage-footer px-5 py-3.5 flex justify-between items-center">
 <button type="button" onclick="showPage('menu')" class="bg-white/15 hover:bg-white/25 text-white font-bold text-sm px-4 py-1.5 rounded-xl">← Menu</button>
 <button type="button" onclick="logout()" class="bg-[#e52e2e] hover:bg-red-600 text-white font-bold text-sm px-5 py-1.5 rounded-xl">Keluar</button>
@@ -662,6 +667,16 @@ Keluar
 </div>
 </div>
 
+<div class="pb-3 border-b border-white/20">
+  <label class="block text-xs font-bold mb-1">Kode Unik Inokulasi (Otomatis Isi Tabel)</label>
+  <div class="flex gap-2">
+    <select id="ink_kodeUnikInokulasi" name="x_ink_batch_900" onchange="applyInokulasiBatchToTable(this.value)" class="flex-1 px-3 py-2 font-bold text-slate-900">
+      <option value="">-- Pilih Kode Unik Inokulasi --</option>
+    </select>
+    <button type="button" onclick="loadInokulasiBatches(true)" class="btn-theme-yellow px-3 py-2 text-xs sm:text-sm shrink-0">↻ Muat</button>
+  </div>
+</div>
+  
 <div class="flex gap-2">
 <input type="text" id="ink_komposit" name="x_ink_comp_903" placeholder="Scan Kode Komposit..." class="flex-1 px-3 py-2" />
 <button type="button" onclick="openScanner('ink_komposit', addInkubasi, true)" class="btn-theme-yellow px-3.5 py-2 text-xs sm:text-sm shrink-0">📷 Scan</button>
