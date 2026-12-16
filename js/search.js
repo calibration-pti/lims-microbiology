@@ -51,6 +51,9 @@ function renderA4Report(noMaterial, data) {
   const container = document.getElementById('searchResultContainer');
 
   const kompositList = Array.isArray(data.komposit) ? data.komposit : [];
+  const subSamplingList = Array.isArray(data.sub_sampling)
+    ? data.sub_sampling
+    : (Array.isArray(data.subSampling) ? data.subSampling : []);
   const inokulasiList = Array.isArray(data.inokulasi) ? data.inokulasi : [];
   const inkubasiList = Array.isArray(data.inkubasi) ? data.inkubasi : [];
 
@@ -65,7 +68,18 @@ function renderA4Report(noMaterial, data) {
         </tr>`).join('')
     : `<tr><td colspan="4" style="color:#64748b;">Tidak ada data komposit sampel</td></tr>`;
 
-  // 2. Baris Inokulasi + Tanggal & waktu
+  // 2. Baris Sub-sampling
+  const subSamplingRows = subSamplingList.length > 0
+    ? subSamplingList.map(r => `
+        <tr>
+          <td>${escapeHtml(pickField(r, ['kodeKomposit', 'kode_komposit', 'Kode_Komposit', 'kode']))}</td>
+          <td>${escapeHtml(pickField(r, ['hasilTimbang', 'hasil_timbang', 'berat', 'Hasil_Timbang']))}</td>
+          <td>${escapeHtml(pickField(r, ['pic', 'PIC']))}</td>
+          <td>${escapeHtml(pickField(r, ['timestamp', 'tanggal', 'Timestamp', 'Tanggal']))}</td>
+        </tr>`).join('')
+    : `<tr><td colspan="4" style="color:#64748b;">Tidak ada data sub-sampling</td></tr>`;
+
+  // 3. Baris Inokulasi + Tanggal & waktu
   const inokulasiRows = inokulasiList.length > 0
     ? inokulasiList.map(r => `
         <tr>
@@ -81,7 +95,7 @@ function renderA4Report(noMaterial, data) {
     ? inokulasiList.map(r => escapeHtml(pickField(r, ['timestamp', 'tanggal', 'Timestamp', 'Tanggal']))).join('<br/>')
     : '-';
 
-  // 3. Baris Inkubasi
+  // 4. Baris Inkubasi
   const inkubasiRows = inkubasiList.length > 0
     ? inkubasiList.map(r => {
         const suhuRaw = pickField(r, ['suhu', 'Suhu'], '-');
@@ -95,9 +109,9 @@ function renderA4Report(noMaterial, data) {
             <td>${escapeHtml(pickField(r, ['timestamp', 'tanggal', 'Timestamp', 'Tanggal']))}</td>
           </tr>`;
       }).join('')
-    : `<tr><td colspan="6" style="color:#64748b;">Tidak ada data inkubasi</td></tr>`;
+    : `<tr><td colspan="5" style="color:#64748b;">Tidak ada data inkubasi</td></tr>`;
 
-  // 4. Traceability Media (bisa berupa array data.mediaTrace atau objek map berdasarkan No Unik Media)
+  // 5. Traceability Media (bisa berupa array data.mediaTrace atau objek map berdasarkan No Unik Media)
   const mediaBlocks = buildTraceabilityMediaBlocks(data, inokulasiList);
 
   container.innerHTML = `
@@ -129,6 +143,20 @@ function renderA4Report(noMaterial, data) {
               </tr>
             </thead>
             <tbody>${kompositRows}</tbody>
+          </table>
+
+          <!-- Sub-sampling -->
+          <div class="a4-section-title">Sub-sampling</div>
+          <table class="a4-table" style="margin-bottom:16px;">
+            <thead>
+              <tr>
+                <th>Kode komposit</th>
+                <th>Hasil timbang (g)</th>
+                <th>PIC</th>
+                <th>Tanggal &amp; waktu</th>
+              </tr>
+            </thead>
+            <tbody>${subSamplingRows}</tbody>
           </table>
 
           <!-- Inokulasi -->
