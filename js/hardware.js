@@ -9,6 +9,7 @@ const NEXT_FOCUS_MAP = {
   ks_mat_3: 'ks_berat_3',
   ks_mat_4: 'ks_berat_4',
   ks_mat_5: 'ks_berat_5',
+  ss_kodeKomposit: 'ss_berat',
   pm_lot: 'pm_kode',
   pl_aquades: 'pl_lot',
   pl_lot: 'pl_kode',
