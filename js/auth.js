@@ -101,6 +101,10 @@ function showPage(pageId, fromPopState = false) {
     updateMenuDashboard();
   }
 
+  if (pageId === 'inkubasi' && typeof loadInokulasiBatches === 'function') {
+  loadInokulasiBatches();
+  }
+
   if (!fromPopState && !isHandlingPopState) {
     try {
       history.pushState({ page: pageId }, '', '#page-' + pageId);
