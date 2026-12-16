@@ -1,5 +1,59 @@
 let isHandlingPopState = false;
 
+const POKAYOKE_ACTIVITY_PAGES = [
+  'sterilisasi-alat',
+  'komposit-sampel',
+  'sub-sampling',
+  'penimbangan-media',
+  'pelarutan-media',
+  'sterilisasi-media',
+  'cek-ph',
+  'inokulasi',
+  'inkubasi'
+];
+
+function parseAllowedMenuSet(rawAccess) {
+  if (!rawAccess || String(rawAccess).trim().toUpperCase() === 'ALL') {
+    return new Set(POKAYOKE_ACTIVITY_PAGES);
+  }
+  return new Set(
+    String(rawAccess)
+      .split(',')
+      .map(item => item.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+function isMenuAllowedForCurrentUser(pageId) {
+  if (!POKAYOKE_ACTIVITY_PAGES.includes(pageId)) return true;
+  const allowedSet = parseAllowedMenuSet(APP_STATE.allowedMenus);
+  return allowedSet.has(pageId);
+}
+
+function applyMenuPermissions() {
+  const allowedSet = parseAllowedMenuSet(APP_STATE.allowedMenus);
+  const buttons = document.querySelectorAll('#page-menu button[onclick^="showPage("]');
+
+  buttons.forEach(btn => {
+    const onclickAttr = btn.getAttribute('onclick') || '';
+    const match = onclickAttr.match(/showPage\('([^']+)'\)/);
+    if (!match) return;
+
+    const targetPage = match[1];
+    if (!POKAYOKE_ACTIVITY_PAGES.includes(targetPage)) return;
+
+    const permitted = allowedSet.has(targetPage);
+    btn.disabled = !permitted;
+    btn.title = permitted ? '' : 'Akses menu belum dibuka untuk PIC ini';
+
+    if (permitted) {
+      btn.classList.remove('opacity-40', 'cursor-not-allowed', 'grayscale');
+    } else {
+      btn.classList.add('opacity-40', 'cursor-not-allowed', 'grayscale');
+    }
+  });
+}
+
 function applyAuthenticatedUI(picName) {
   const displayPic = document.getElementById('displayPIC');
   const menuGreeting = document.getElementById('menuGreeting');
@@ -15,6 +69,11 @@ function applyAuthenticatedUI(picName) {
 }
 
 function showPage(pageId, fromPopState = false) {
+  if (APP_STATE.currentPIC && POKAYOKE_ACTIVITY_PAGES.includes(pageId) && !isMenuAllowedForCurrentUser(pageId)) {
+    alert('Akses menu ini belum dibuka untuk PIC Anda.');
+    return;
+  }
+
   const targetSection = document.getElementById('page-' + pageId);
   if (!targetSection) return;
 
@@ -32,6 +91,7 @@ function showPage(pageId, fromPopState = false) {
 
   if (pageId === 'menu') {
     if (typeof resetDraftForms === 'function') resetDraftForms();
+    applyMenuPermissions();
     if (typeof renderAllTimers === 'function') {
       renderAllTimers();
     } else if (typeof updateMenuDashboard === 'function') {
@@ -70,6 +130,11 @@ window.addEventListener('popstate', (event) => {
       return;
     }
 
+    if (APP_STATE.currentPIC && POKAYOKE_ACTIVITY_PAGES.includes(targetPage) && !isMenuAllowedForCurrentUser(targetPage)) {
+      showPage('menu', true);
+      return;
+    }
+
     showPage(targetPage, true);
   } finally {
     isHandlingPopState = false;
@@ -102,6 +167,7 @@ async function handleLogin(e) {
     const data = await res.json();
     if (data.status === 'success') {
       APP_STATE.currentPIC = data.pic;
+      APP_STATE.allowedMenus = data.allowedMenus || data.akses || 'ALL';
       savePersistedState();
       applyAuthenticatedUI(data.pic);
       try {
@@ -120,6 +186,7 @@ async function handleLogin(e) {
 
 function logout() {
   APP_STATE.currentPIC = null;
+  APP_STATE.allowedMenus = 'ALL';
   savePersistedState();
   const header = document.getElementById('appHeader');
   if (header) header.classList.add('hidden');
@@ -133,6 +200,9 @@ function logout() {
 
 window.addEventListener('DOMContentLoaded', () => {
   if (APP_STATE.currentPIC) {
+    if (!APP_STATE.allowedMenus) {
+      APP_STATE.allowedMenus = 'ALL';
+    }
     applyAuthenticatedUI(APP_STATE.currentPIC);
     try {
       history.replaceState({ page: 'menu' }, '', '#page-menu');
