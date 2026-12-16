@@ -716,7 +716,8 @@ async function stopAndSaveInokulasi() {
   }
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
-  const kodeUnikBatch = generateInokulasiBatchCode();
+  const mediaTag = extractMediaTagForBatch(APP_STATE.listInokulasi);
+  const kodeUnikBatch = generateInokulasiBatchCode(mediaTag);
 
   const rows = APP_STATE.listInokulasi.map(i => [
     ts, APP_STATE.currentPIC, i.noUnik, i.pengenceran, i.agar, i.komposit, formatDuration(now - i.startTime), kodeUnikBatch
