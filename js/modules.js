@@ -1,11 +1,42 @@
 // Helper Kode Unik Batch Inokulasi & Inkubasi
-function generateInokulasiBatchCode() {
+function extractMediaTagForBatch(listInokulasi) {
+  if (!Array.isArray(listInokulasi) || listInokulasi.length === 0) return 'MEDIA';
+
+  const tags = [];
+  const seen = new Set();
+
+  listInokulasi.forEach(item => {
+    if (!item) return;
+    let rawCode = '';
+
+    const noUnik = String(item.noUnik || '').trim();
+    const parts = noUnik.split('-').filter(Boolean);
+    if (parts.length >= 3) {
+      rawCode = parts[1];
+    } else if (item.agar) {
+      rawCode = String(item.agar).trim();
+    } else if (noUnik) {
+      rawCode = noUnik;
+    }
+
+    const cleanCode = rawCode.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    if (cleanCode && !seen.has(cleanCode)) {
+      seen.add(cleanCode);
+      tags.push(cleanCode);
+    }
+  });
+
+  return tags.length > 0 ? tags.join('+') : 'MEDIA';
+}
+
+function generateInokulasiBatchCode(mediaTag = 'MEDIA') {
   const now = new Date();
   const pad = n => String(n).padStart(2, '0');
   const ymd = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
   const hms = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
   const rand = Math.floor(100 + Math.random() * 900);
-  return `INOK-${ymd}-${hms}-${rand}`;
+  const safeTag = String(mediaTag || 'MEDIA').replace(/[^a-zA-Z0-9+_-]/g, '').toUpperCase() || 'MEDIA';
+  return `INOK-${ymd}-${hms}-${rand}-${safeTag}`;
 }
 
 function getCompletedInkubasiBatchSet() {
