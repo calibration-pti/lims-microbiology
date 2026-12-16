@@ -1,3 +1,80 @@
+// Sterilisasi alat kode batch
+function sanitizeCodePart(val, fallback = 'ITEM') {
+  const cleaned = String(val || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
+  return cleaned || fallback;
+}
+
+function buildUniqueToolBatchCode(prefix, alatName, unitCode, indexOffset = 0) {
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+  const hms = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const rand = Math.floor(100 + Math.random() * 900) + (indexOffset % 10);
+  const alatTag = sanitizeCodePart(alatName, 'ALAT');
+  const unitTag = sanitizeCodePart(unitCode, prefix);
+  return `${prefix}-${ymd}-${hms}-${rand}-${alatTag}-${unitTag}`;
+}
+
+function buildRowsGroupedByTool(listItems, mode, nowMs, timestampStr, picName) {
+  const batchMap = new Map();
+  const generatedCodes = [];
+
+  listItems.forEach((item, idx) => {
+    const toolKey = String(item.alat || '').trim().toLowerCase() || `alat_${idx}`;
+    if (!batchMap.has(toolKey)) {
+      const unitVal = mode === 'oven' ? item.oven : item.autoclave;
+      const code = buildUniqueToolBatchCode(
+        mode === 'oven' ? 'OV' : 'AC',
+        item.alat,
+        unitVal,
+        batchMap.size
+      );
+      batchMap.set(toolKey, {
+        alat: item.alat || '-',
+        kodeUnik: code
+      });
+      generatedCodes.push(`${item.alat || '-'}: ${code}`);
+    }
+  });
+
+  const rows = listItems.map((item, idx) => {
+    const toolKey = String(item.alat || '').trim().toLowerCase() || `alat_${idx}`;
+    const kodeUnikAlat = batchMap.get(toolKey).kodeUnik;
+    const durasi = formatDuration(nowMs - item.startTime);
+
+    if (mode === 'oven') {
+      return [
+        timestampStr,
+        picName,
+        item.oven,
+        item.suhu,
+        "-",
+        item.alat,
+        item.qty,
+        durasi,
+        kodeUnikAlat
+      ];
+    }
+
+    return [
+      timestampStr,
+      picName,
+      item.autoclave,
+      item.suhu,
+      item.tekanan,
+      item.alat,
+      item.qty,
+      durasi,
+      kodeUnikAlat
+    ];
+  });
+
+  return { rows, generatedCodes };
+}
+
 // Helper Kode Unik Batch Inokulasi & Inkubasi
 function extractMediaTagForBatch(listInokulasi) {
   if (!Array.isArray(listInokulasi) || listInokulasi.length === 0) return 'MEDIA';
@@ -549,13 +626,24 @@ async function stopAndSaveSterilisasiAlat() {
   }
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
-  const rows = APP_STATE.listSterilisasiAlat.map(i => [
-    ts, APP_STATE.currentPIC, i.autoclave, i.suhu, i.tekanan, i.alat, i.qty, formatDuration(now - i.startTime)
-  ]);
+  const { rows, generatedCodes } = buildRowsGroupedByTool(
+    APP_STATE.listSterilisasiAlat,
+    'autoclave',
+    now,
+    ts,
+    APP_STATE.currentPIC
+  );
+
   if (await postToSheet('Sterilisasi_Alat', rows)) {
+    APP_STATE.lastAutoclaveBatch = {
+      kodeBatch: generatedCodes.join(' | '),
+      timestamp: ts,
+      pic: APP_STATE.currentPIC || ''
+    };
     APP_STATE.listSterilisasiAlat = [];
     savePersistedState();
     renderAllTimers();
+    renderSterilAlatBatchInfo();
   }
 }
 
@@ -579,13 +667,24 @@ async function stopAndSaveSterilisasiOven() {
   }
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
-  const rows = APP_STATE.listSterilisasiOven.map(i => [
-    ts, APP_STATE.currentPIC, i.oven, i.suhu, "-", i.alat, i.qty, formatDuration(now - i.startTime)
-  ]);
+  const { rows, generatedCodes } = buildRowsGroupedByTool(
+    APP_STATE.listSterilisasiOven,
+    'oven',
+    now,
+    ts,
+    APP_STATE.currentPIC
+  );
+
   if (await postToSheet('Sterilisasi_Alat', rows)) {
+    APP_STATE.lastOvenBatch = {
+      kodeBatch: generatedCodes.join(' | '),
+      timestamp: ts,
+      pic: APP_STATE.currentPIC || ''
+    };
     APP_STATE.listSterilisasiOven = [];
     savePersistedState();
     renderAllTimers();
+    renderSterilAlatBatchInfo();
   }
 }
 
