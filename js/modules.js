@@ -330,13 +330,28 @@ function buildNoUnikMedia(lot, kode) {
 }
 
 async function postToSheet(sheetName, rows) {
-  const res = await fetch(CONFIG.GAS_URL, {
-    method: 'POST',
-    body: JSON.stringify({ action: 'saveRecords', sheetName, rows })
-  });
-  const data = await res.json();
-  alert(data.message);
-  return data.status === 'success';
+  try {
+    const res = await fetch(CONFIG.GAS_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'saveRecords', sheetName, rows })
+    });
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      console.error('Respons bukan JSON:', text);
+      alert(`Respons server tidak valid saat menyimpan ke ${sheetName}. Cek console.`);
+      return false;
+    }
+
+    alert(data.message || (data.status === 'success' ? 'Berhasil disimpan' : 'Gagal menyimpan'));
+    return data.status === 'success';
+  } catch (err) {
+    console.error('Error postToSheet:', err);
+    alert(`Gagal mengirim data ke ${sheetName}: ${err}`);
+    return false;
+  }
 }
 
 function updateMenuDashboard() {
