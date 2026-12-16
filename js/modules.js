@@ -1,3 +1,169 @@
+// Helper Kode Unik Batch Inokulasi & Inkubasi
+function generateInokulasiBatchCode() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+  const hms = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const rand = Math.floor(100 + Math.random() * 900);
+  return `INOK-${ymd}-${hms}-${rand}`;
+}
+
+function getCompletedInkubasiBatchSet() {
+  const completed = new Set();
+  if (Array.isArray(APP_STATE.completedInkubasiBatches)) {
+    APP_STATE.completedInkubasiBatches.forEach(code => {
+      if (code) completed.add(String(code).trim());
+    });
+  }
+  if (Array.isArray(APP_STATE.listInkubasi)) {
+    APP_STATE.listInkubasi.forEach(item => {
+      if (item && item.batchCode) completed.add(String(item.batchCode).trim());
+    });
+  }
+  return completed;
+}
+
+function renderInokulasiBatchDropdown() {
+  const selectEl = document.getElementById('ink_kodeUnikInokulasi');
+  if (!selectEl) return;
+
+  const completedSet = getCompletedInkubasiBatchSet();
+  const batches = Array.isArray(APP_STATE.inokulasiBatches)
+    ? APP_STATE.inokulasiBatches.filter(b => b && b.kodeUnik && !completedSet.has(String(b.kodeUnik).trim()))
+    : [];
+
+  const currentVal = selectEl.value;
+  selectEl.innerHTML = `<option value="">-- Pilih Kode Unik Inokulasi --</option>`;
+
+  batches.forEach(b => {
+    const opt = document.createElement('option');
+    opt.value = b.kodeUnik;
+    const count = Array.isArray(b.komposits) ? b.komposits.length : 0;
+    opt.textContent = `${b.kodeUnik} (${count} sampel)`;
+    selectEl.appendChild(opt);
+  });
+
+  if (currentVal && batches.some(b => b.kodeUnik === currentVal)) {
+    selectEl.value = currentVal;
+  }
+}
+
+async function loadInokulasiBatches(showAlertOnEmpty = false) {
+  if (!Array.isArray(APP_STATE.inokulasiBatches)) {
+    APP_STATE.inokulasiBatches = [];
+  }
+  if (!Array.isArray(APP_STATE.completedInkubasiBatches)) {
+    APP_STATE.completedInkubasiBatches = [];
+  }
+
+  const completedSet = getCompletedInkubasiBatchSet();
+  const mergedMap = new Map();
+
+  APP_STATE.inokulasiBatches.forEach(b => {
+    if (b && b.kodeUnik && !completedSet.has(String(b.kodeUnik).trim())) {
+      mergedMap.set(String(b.kodeUnik).trim(), {
+        kodeUnik: String(b.kodeUnik).trim(),
+        timestamp: b.timestamp || '',
+        pic: b.pic || '',
+        komposits: Array.isArray(b.komposits) ? [...new Set(b.komposits.map(k => String(k).trim()).filter(Boolean))] : []
+      });
+    }
+  });
+
+  if (CONFIG && CONFIG.GAS_URL) {
+    try {
+      const res = await fetch(`${CONFIG.GAS_URL}?action=getInokulasiBatches`);
+      const data = await res.json();
+      if (data && data.status === 'success' && Array.isArray(data.batches)) {
+        data.batches.forEach(b => {
+          const code = b && b.kodeUnik ? String(b.kodeUnik).trim() : '';
+          if (!code || completedSet.has(code)) return;
+          const komps = Array.isArray(b.komposits)
+            ? [...new Set(b.komposits.map(k => String(k).trim()).filter(Boolean))]
+            : [];
+          if (komps.length > 0) {
+            mergedMap.set(code, {
+              kodeUnik: code,
+              timestamp: b.timestamp || '',
+              pic: b.pic || '',
+              komposits: komps
+            });
+          }
+        });
+      }
+    } catch (err) {
+      console.warn('Gagal memuat batch inokulasi dari server:', err);
+    }
+  }
+
+  APP_STATE.inokulasiBatches = Array.from(mergedMap.values());
+  if (typeof savePersistedState === 'function') {
+    savePersistedState();
+  }
+  renderInokulasiBatchDropdown();
+
+  if (showAlertOnEmpty && APP_STATE.inokulasiBatches.length === 0) {
+    alert('Belum ada kode unik inokulasi yang siap diinkubasi.');
+  }
+}
+
+function applyInokulasiBatchToTable(kodeUnik) {
+  const selectEl = document.getElementById('ink_kodeUnikInokulasi');
+  if (!kodeUnik) return;
+
+  const kodeInk = document.getElementById('ink_kode') ? document.getElementById('ink_kode').value : '';
+  const suhuInk = document.getElementById('ink_suhu') ? document.getElementById('ink_suhu').value : '';
+
+  if (!suhuInk) {
+    alert('Isi Suhu Inkubator terlebih dahulu sebelum memilih Kode Unik Inokulasi!');
+    if (selectEl) selectEl.value = '';
+    return;
+  }
+
+  const batch = (APP_STATE.inokulasiBatches || []).find(b => String(b.kodeUnik).trim() === String(kodeUnik).trim());
+  if (!batch || !Array.isArray(batch.komposits) || batch.komposits.length === 0) {
+    alert('Data komposit untuk kode unik tersebut tidak ditemukan.');
+    if (selectEl) selectEl.value = '';
+    return;
+  }
+
+  if (!Array.isArray(APP_STATE.listInkubasi)) {
+    APP_STATE.listInkubasi = [];
+  }
+
+  const now = Date.now();
+  let addedCount = 0;
+
+  batch.komposits.forEach(komp => {
+    const cleanKomp = String(komp || '').trim();
+    if (!cleanKomp) return;
+    const alreadyInTable = APP_STATE.listInkubasi.some(
+      row => String(row.komposit).trim() === cleanKomp && String(row.batchCode || '').trim() === String(kodeUnik).trim()
+    );
+    if (!alreadyInTable) {
+      APP_STATE.listInkubasi.push({
+        kode: kodeInk,
+        suhu: suhuInk,
+        komposit: cleanKomp,
+        startTime: now,
+        batchCode: String(kodeUnik).trim()
+      });
+      addedCount++;
+    }
+  });
+
+  if (typeof savePersistedState === 'function') {
+    savePersistedState();
+  }
+  renderAllTimers();
+
+  if (addedCount > 0) {
+    alert(`${addedCount} kode komposit dari ${kodeUnik} berhasil dimasukkan ke tabel Inkubasi.`);
+  } else {
+    alert(`Kode komposit dari ${kodeUnik} sudah ada di tabel Inkubasi.`);
+  }
+}
+
 // Inisialisasi 5 baris sampel komposit & sinkronisasi timer saat load/refresh
 window.addEventListener('DOMContentLoaded', () => {
   const container = document.getElementById('ks_samplesContainer');
@@ -27,6 +193,7 @@ window.addEventListener('DOMContentLoaded', () => {
     applyAntiAutofillAttributes();
   }
 
+  renderInokulasiBatchDropdown();
   renderAllTimers();
   setInterval(renderAllTimers, 1000);
 });
@@ -313,9 +480,11 @@ function resetDraftForms() {
   if (inokAgar) inokAgar.value = '';
   if (inokKomposit) inokKomposit.value = '';
 
+  const inkBatchSelect = document.getElementById('ink_kodeUnikInokulasi');
   const inkKode = document.getElementById('ink_kode');
   const inkSuhu = document.getElementById('ink_suhu');
   const inkKomposit = document.getElementById('ink_komposit');
+  if (inkBatchSelect) inkBatchSelect.value = '';
   if (inkKode) inkKode.selectedIndex = 0;
   if (inkSuhu) inkSuhu.value = '';
   if (inkKomposit) inkKomposit.value = '';
@@ -516,13 +685,34 @@ async function stopAndSaveInokulasi() {
   }
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
+  const kodeUnikBatch = generateInokulasiBatchCode();
+
   const rows = APP_STATE.listInokulasi.map(i => [
-    ts, APP_STATE.currentPIC, i.noUnik, i.pengenceran, i.agar, i.komposit, formatDuration(now - i.startTime)
+    ts, APP_STATE.currentPIC, i.noUnik, i.pengenceran, i.agar, i.komposit, formatDuration(now - i.startTime), kodeUnikBatch
   ]);
+
+  const kompositList = [...new Set(APP_STATE.listInokulasi.map(i => String(i.komposit || '').trim()).filter(Boolean))];
+
   if (await postToSheet('Inokulasi', rows)) {
+    if (!Array.isArray(APP_STATE.inokulasiBatches)) {
+      APP_STATE.inokulasiBatches = [];
+    }
+    APP_STATE.inokulasiBatches.unshift({
+      kodeUnik: kodeUnikBatch,
+      timestamp: ts,
+      pic: APP_STATE.currentPIC || '',
+      komposits: kompositList
+    });
+
     APP_STATE.listInokulasi = [];
     savePersistedState();
     renderAllTimers();
+    renderInokulasiBatchDropdown();
+
+    const box = document.getElementById('inok_uniqueResultBox');
+    const codeText = document.getElementById('inok_uniqueCodeText');
+    if (codeText) codeText.innerText = kodeUnikBatch;
+    if (box) box.classList.remove('hidden');
   }
 }
 
@@ -533,7 +723,7 @@ function addInkubasi() {
   const komposit = document.getElementById('ink_komposit').value.trim();
   if (!suhu || !komposit) return alert("Lengkapi Suhu Inkubator dan Kode Komposit!");
   if (!Array.isArray(APP_STATE.listInkubasi)) APP_STATE.listInkubasi = [];
-  APP_STATE.listInkubasi.push({ kode, suhu, komposit, startTime: Date.now() });
+  APP_STATE.listInkubasi.push({ kode, suhu, komposit, startTime: Date.now(), batchCode: '' });
   savePersistedState();
   document.getElementById('ink_komposit').value = '';
   renderAllTimers();
@@ -546,11 +736,35 @@ async function stopAndSaveInkubasi() {
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
   const rows = APP_STATE.listInkubasi.map(i => [
-    ts, APP_STATE.currentPIC, i.kode, i.suhu, i.komposit, formatDuration(now - i.startTime)
+    ts, APP_STATE.currentPIC, i.kode, i.suhu, i.komposit, formatDuration(now - i.startTime), i.batchCode || ''
   ]);
+
+  const finishedBatches = new Set(
+    APP_STATE.listInkubasi.map(i => i && i.batchCode ? String(i.batchCode).trim() : '').filter(Boolean)
+  );
+
   if (await postToSheet('Inkubasi', rows)) {
+    if (!Array.isArray(APP_STATE.completedInkubasiBatches)) {
+      APP_STATE.completedInkubasiBatches = [];
+    }
+    finishedBatches.forEach(code => {
+      if (!APP_STATE.completedInkubasiBatches.includes(code)) {
+        APP_STATE.completedInkubasiBatches.push(code);
+      }
+    });
+
+    if (Array.isArray(APP_STATE.inokulasiBatches) && finishedBatches.size > 0) {
+      APP_STATE.inokulasiBatches = APP_STATE.inokulasiBatches.filter(
+        b => !finishedBatches.has(String(b.kodeUnik || '').trim())
+      );
+    }
+
+    const inkBatchSelect = document.getElementById('ink_kodeUnikInokulasi');
+    if (inkBatchSelect) inkBatchSelect.value = '';
+
     APP_STATE.listInkubasi = [];
     savePersistedState();
     renderAllTimers();
+    renderInokulasiBatchDropdown();
   }
 }
