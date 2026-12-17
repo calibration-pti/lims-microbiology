@@ -1,7 +1,3 @@
-let lastScannedText = '';
-let lastScannedAt = 0;
-const SCAN_COOLDOWN_MS = 1000;
-
 const NEXT_FOCUS_MAP = {
   ks_kodeKomposit: 'ks_mat_1',
   ks_mat_1: 'ks_berat_1',
@@ -45,12 +41,6 @@ const AUTO_ACTION_MAP = {
   }
 };
 
-const WEIGHT_AUTO_ACTION_MAP = {
-  ss_berat: () => {
-    if (typeof saveSubSampling === 'function') saveSubSampling();
-  }
-};
-
 function focusInputNow(inputId) {
   if (!inputId) return;
   const el = document.getElementById(inputId);
@@ -59,7 +49,9 @@ function focusInputNow(inputId) {
   el.disabled = false;
   el.focus();
   if (typeof el.select === 'function' && el.type !== 'number') {
-    el.select();
+    try {
+      el.select();
+    } catch (err) {}
   }
 }
 
@@ -74,118 +66,6 @@ function runAfterScanOrEnter(inputId, explicitNextId = null) {
     return true;
   }
   return false;
-}
-
-function runAfterWeightInput(targetInputId) {
-  if (!targetInputId) return false;
-  if (typeof WEIGHT_AUTO_ACTION_MAP[targetInputId] === 'function') {
-    WEIGHT_AUTO_ACTION_MAP[targetInputId]();
-    return true;
-  }
-  return runAfterScanOrEnter(targetInputId);
-}
-
-function openScanner(targetInputId, callbackAfterScan = null, keepOpen = false, nextFocusId = null) {
-  const modal = document.getElementById('scannerModal');
-  if (modal) modal.classList.remove('hidden');
-
-  lastScannedText = '';
-  lastScannedAt = 0;
-
-  if (!keepOpen) {
-    try {
-      history.pushState({ scanner: true }, '', window.location.hash || '#scanner');
-    } catch (err) {}
-  }
-
-  if (APP_STATE.html5QrCode) {
-    APP_STATE.html5QrCode.stop().catch(() => {}).finally(() => {
-      startQrStream(targetInputId, callbackAfterScan, keepOpen, nextFocusId);
-    });
-  } else {
-    startQrStream(targetInputId, callbackAfterScan, keepOpen, nextFocusId);
-  }
-}
-
-function startQrStream(targetInputId, callbackAfterScan, keepOpen, nextFocusId) {
-  APP_STATE.html5QrCode = new Html5Qrcode("reader");
-  APP_STATE.html5QrCode.start(
-    { facingMode: "environment" },
-    { fps: 10, qrbox: { width: 250, height: 150 } },
-    (decodedText) => {
-      const cleanText = String(decodedText || '').trim();
-      if (!cleanText) return;
-
-      const now = Date.now();
-      if (keepOpen && cleanText === lastScannedText && (now - lastScannedAt) < SCAN_COOLDOWN_MS) {
-        return;
-      }
-
-      lastScannedText = cleanText;
-      lastScannedAt = now;
-
-      const targetEl = document.getElementById(targetInputId);
-      if (targetEl) {
-        targetEl.value = cleanText;
-        targetEl.dispatchEvent(new Event('input', { bubbles: true }));
-        targetEl.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-
-      if (!keepOpen) {
-        closeScanner();
-      }
-
-      setTimeout(() => {
-        if (typeof callbackAfterScan === 'function') {
-          callbackAfterScan(cleanText);
-        }
-        if (!keepOpen) {
-          runAfterScanOrEnter(targetInputId, nextFocusId);
-        } else if (typeof AUTO_ACTION_MAP[targetInputId] === 'function') {
-          AUTO_ACTION_MAP[targetInputId](cleanText);
-        }
-      }, keepOpen ? 50 : 180);
-    },
-    () => {}
-  ).catch(err => {
-    alert("Kamera gagal diakses: " + err);
-    closeScanner();
-  });
-}
-
-function closeScanner() {
-  const modal = document.getElementById('scannerModal');
-  if (modal) modal.classList.add('hidden');
-  lastScannedText = '';
-  lastScannedAt = 0;
-
-  if (APP_STATE.html5QrCode) {
-    APP_STATE.html5QrCode
-      .stop()
-      .then(() => APP_STATE.html5QrCode.clear())
-      .catch(() => {});
-  }
-}
-
-async function fetchESP32(targetInputId) {
-  const input = document.getElementById(targetInputId);
-  if (!input) return;
-  const prevPlaceholder = input.placeholder;
-  input.placeholder = "Mengambil...";
-  try {
-    const res = await fetch(`${CONFIG.GAS_URL}?action=getScale`);
-    const data = await res.json();
-    if (data && data.weight !== undefined && data.weight !== null) {
-      input.value = data.weight;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-      runAfterWeightInput(targetInputId);
-    }
-  } catch (err) {
-    alert("Gagal membaca ESP32: " + err);
-  } finally {
-    input.placeholder = prevPlaceholder || "0.00";
-  }
 }
 
 document.addEventListener('keydown', (event) => {
@@ -204,12 +84,6 @@ document.addEventListener('keydown', (event) => {
   if (NEXT_FOCUS_MAP[active.id]) {
     event.preventDefault();
     focusInputNow(NEXT_FOCUS_MAP[active.id]);
-    return;
-  }
-
-  if (typeof WEIGHT_AUTO_ACTION_MAP[active.id] === 'function') {
-    event.preventDefault();
-    WEIGHT_AUTO_ACTION_MAP[active.id]();
     return;
   }
 
