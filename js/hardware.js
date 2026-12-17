@@ -5,6 +5,7 @@ const SCAN_COOLDOWN_MS = 1000;
 const NEXT_FOCUS_MAP = {
   ks_kodeKomposit: 'ks_mat_1',
   ks_mat_1: 'ks_berat_1',
+  ks_berat_1: 'ks_mat_2',
   ks_mat_2: 'ks_berat_2',
   ks_mat_3: 'ks_berat_3',
   ks_mat_4: 'ks_berat_4',
@@ -41,6 +42,12 @@ const AUTO_ACTION_MAP = {
   }
 };
 
+const WEIGHT_AUTO_ACTION_MAP = {
+  ss_berat: () => {
+    if (typeof saveSubSampling === 'function') saveSubSampling();
+  }
+};
+
 function focusInputNow(inputId) {
   if (!inputId) return;
   const el = document.getElementById(inputId);
@@ -64,6 +71,15 @@ function runAfterScanOrEnter(inputId, explicitNextId = null) {
     return true;
   }
   return false;
+}
+
+function runAfterWeightInput(targetInputId) {
+  if (!targetInputId) return false;
+  if (typeof WEIGHT_AUTO_ACTION_MAP[targetInputId] === 'function') {
+    WEIGHT_AUTO_ACTION_MAP[targetInputId]();
+    return true;
+  }
+  return runAfterScanOrEnter(targetInputId);
 }
 
 function openScanner(targetInputId, callbackAfterScan = null, keepOpen = false, nextFocusId = null) {
@@ -151,15 +167,21 @@ function closeScanner() {
 async function fetchESP32(targetInputId) {
   const input = document.getElementById(targetInputId);
   if (!input) return;
+  const prevPlaceholder = input.placeholder;
   input.placeholder = "Mengambil...";
   try {
     const res = await fetch(`${CONFIG.GAS_URL}?action=getScale`);
     const data = await res.json();
-    input.value = data.weight;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
+    if (data && data.weight !== undefined && data.weight !== null) {
+      input.value = data.weight;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      runAfterWeightInput(targetInputId);
+    }
   } catch (err) {
     alert("Gagal membaca ESP32: " + err);
+  } finally {
+    input.placeholder = prevPlaceholder || "0.00";
   }
 }
 
@@ -179,6 +201,12 @@ document.addEventListener('keydown', (event) => {
   if (NEXT_FOCUS_MAP[active.id]) {
     event.preventDefault();
     focusInputNow(NEXT_FOCUS_MAP[active.id]);
+    return;
+  }
+
+  if (typeof WEIGHT_AUTO_ACTION_MAP[active.id] === 'function') {
+    event.preventDefault();
+    WEIGHT_AUTO_ACTION_MAP[active.id]();
     return;
   }
 
