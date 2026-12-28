@@ -80,38 +80,95 @@ if (typeof savePersistedState === 'function') savePersistedState();
 }
 
 function _saMap() {
-if (!APP_STATE._saUnits) {
-APP_STATE._saUnits = {
-AC001: { draft: [], active: [], isRunning: false, lastBatch: null },
-AC002: { draft: [], active: [], isRunning: false, lastBatch: null },
-AC003: { draft: [], active: [], isRunning: false, lastBatch: null }
-};
-}
-return APP_STATE._saUnits;
+  if (!APP_STATE._saUnits || typeof APP_STATE._saUnits !== 'object') {
+    APP_STATE._saUnits = {
+      AC001: { draft: [], active: [], isRunning: false, lastBatch: null },
+      AC002: { draft: [], active: [], isRunning: false, lastBatch: null },
+      AC003: { draft: [], active: [], isRunning: false, lastBatch: null }
+    };
+  }
+  return APP_STATE._saUnits;
 }
 
 function _ovMap() {
-if (!APP_STATE._ovUnits) {
-APP_STATE._ovUnits = {
-OV001: { draft: [], active: [], isRunning: false, lastBatch: null },
-OV002: { draft: [], active: [], isRunning: false, lastBatch: null }
-};
-}
-return APP_STATE._ovUnits;
+  if (!APP_STATE._ovUnits || typeof APP_STATE._ovUnits !== 'object') {
+    APP_STATE._ovUnits = {
+      OV001: { draft: [], active: [], isRunning: false, lastBatch: null },
+      OV002: { draft: [], active: [], isRunning: false, lastBatch: null }
+    };
+  }
+  return APP_STATE._ovUnits;
 }
 
 function _saSess(code) {
-const k = String(code || 'AC001').trim();
-const map = _saMap();
-if (!map[k]) map[k] = { draft: [], active: [], isRunning: false, lastBatch: null };
-return map[k];
+  const k = String(code || 'AC001').trim().toUpperCase();
+  const map = _saMap();
+  if (!map[k]) map[k] = { draft: [], active: [], isRunning: false, lastBatch: null };
+  return map[k];
 }
 
 function _ovSess(code) {
-const k = String(code || 'OV001').trim();
-const map = _ovMap();
-if (!map[k]) map[k] = { draft: [], active: [], isRunning: false, lastBatch: null };
-return map[k];
+  const k = String(code || 'OV001').trim().toUpperCase();
+  const map = _ovMap();
+  if (!map[k]) map[k] = { draft: [], active: [], isRunning: false, lastBatch: null };
+  return map[k];
+}
+
+function _syncActiveSterilLists() {
+  const acMap = _saMap();
+  APP_STATE.listSterilisasiAlat = Object.entries(acMap).flatMap(([code, s]) => {
+    if (!s || !s.isRunning || !Array.isArray(s.active)) return [];
+    const unit = String(code || 'AC001').trim().toUpperCase();
+    return s.active.map(it => ({ ...it, autoclave: it.autoclave || unit }));
+  });
+
+  const ovMap = _ovMap();
+  APP_STATE.listSterilisasiOven = Object.entries(ovMap).flatMap(([code, s]) => {
+    if (!s || !s.isRunning || !Array.isArray(s.active)) return [];
+    const unit = String(code || 'OV001').trim().toUpperCase();
+    return s.active.map(it => ({ ...it, oven: it.oven || unit }));
+  });
+}
+
+function _restoreSterilUnitsFromState() {
+  if (!window.APP_STATE) return;
+
+  const listSA = Array.isArray(APP_STATE.listSterilisasiAlat) ? APP_STATE.listSterilisasiAlat : [];
+  if (listSA.length > 0) {
+    const groupedSA = {};
+    listSA.forEach(it => {
+      if (!it) return;
+      const code = String(it.autoclave || 'AC001').trim().toUpperCase();
+      if (!groupedSA[code]) groupedSA[code] = [];
+      groupedSA[code].push({ ...it, autoclave: code });
+    });
+    Object.entries(groupedSA).forEach(([code, items]) => {
+      const s = _saSess(code);
+      if (!s.isRunning || !Array.isArray(s.active) || s.active.length === 0) {
+        s.active = items;
+        s.isRunning = true;
+      }
+    });
+  }
+  const listOV = Array.isArray(APP_STATE.listSterilisasiOven) ? APP_STATE.listSterilisasiOven : [];
+  if (listOV.length > 0) {
+    const groupedOV = {};
+    listOV.forEach(it => {
+      if (!it) return;
+      const code = String(it.oven || 'OV001').trim().toUpperCase();
+      if (!groupedOV[code]) groupedOV[code] = [];
+      groupedOV[code].push({ ...it, oven: code });
+    });
+    Object.entries(groupedOV).forEach(([code, items]) => {
+      const s = _ovSess(code);
+      if (!s.isRunning || !Array.isArray(s.active) || s.active.length === 0) {
+        s.active = items;
+        s.isRunning = true;
+      }
+    });
+  }
+
+  _syncActiveSterilLists();
 }
 
 function removeDraftSterilItem(mode, code, idx) {
@@ -121,6 +178,7 @@ sess.draft.splice(idx, 1);
 _saPersist();
 renderAllTimers();
 }
+
 // Helper syncrone tombol
 function syncSterilAlatButtons() {
   const acCode = (document.getElementById('sa_autoclave')?.value || 'AC001').trim();
