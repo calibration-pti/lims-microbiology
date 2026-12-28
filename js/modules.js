@@ -775,7 +775,6 @@ sess.active = [];
 sess.isRunning = false;
 APP_STATE.listSterilisasiAlat = [];
 _saPersist();
-savePersistedState();
 renderAllTimers();
 if (typeof renderSterilAlatBatchInfo === 'function') renderSterilAlatBatchInfo();
 }
