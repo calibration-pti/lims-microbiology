@@ -430,6 +430,7 @@ if (typeof applyAntiAutofillAttributes === 'function') {
 applyAntiAutofillAttributes();
 }
 
+_restoreSterilUnitsFromState();
 renderInokulasiBatchDropdown();
 renderAllTimers();
 setInterval(renderAllTimers, 1000);
