@@ -121,6 +121,32 @@ function removeDraftSterilItem(mode, code, idx) {
   _saPersist();
   renderAllTimers();
 }
+// Helper syncrone tombol
+function syncSterilAlatButtons() {
+  const acCode = (document.getElementById('sa_autoclave')?.value || 'AC001').trim();
+  const acSess = _saSess(acCode);
+  const saBtn = document.getElementById('sa_toggleTimerBtn');
+  const saAdd = document.getElementById('sa_addBtn');
+  if (saBtn) {
+    saBtn.textContent = acSess.isRunning ? `Stop Timer (${acCode})` : `Mulai Timer (${acCode})`;
+    saBtn.className = acSess.isRunning
+      ? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
+      : 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
+  }
+  if (saAdd) saAdd.disabled = !!acSess.isRunning;
+
+  const ovCode = (document.getElementById('ov_kode')?.value || 'OV001').trim();
+  const ovSess = _ovSess(ovCode);
+  const ovBtn = document.getElementById('ov_toggleTimerBtn');
+  const ovAdd = document.getElementById('ov_addBtn');
+  if (ovBtn) {
+    ovBtn.textContent = ovSess.isRunning ? `Stop Timer (${ovCode})` : `Mulai Timer (${ovCode})`;
+    ovBtn.className = ovSess.isRunning
+      ? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
+      : 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
+  }
+  if (ovAdd) ovAdd.disabled = !!ovSess.isRunning;
+}
 
 // Helper Kode Unik Batch Inokulasi & Inkubasi
 function extractMediaTagForBatch(listInokulasi) {
@@ -586,6 +612,7 @@ inkBody.innerHTML = (APP_STATE.listInkubasi || []).map(item => `
      </tr>`).join('');
 }
 
+syncSterilAlatButtons();
 updateMenuDashboard();
 }
 
