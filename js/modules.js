@@ -562,27 +562,61 @@ searchMaterialData();
 function renderAllTimers() {
 const now = Date.now();
 
-const acCode = (document.getElementById('sa_autoclave')?.value || 'AC001').trim();
-const acSess = _saSess(acCode);
-const saBody = document.getElementById('sa_tableBody');
-if (saBody) {
-const rows = acSess.isRunning ? acSess.active : acSess.draft;
-saBody.innerHTML = (rows || []).map((item, idx) => {
-  const mulaiText = acSess.isRunning ? formatJamMenit(item.startTime) : 'Draft';
-  const durasiCell = acSess.isRunning
-    ? `<span class="font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</span>`
-    : `<button type="button" onclick="removeDraftSterilItem('autoclave', '${acCode}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
-  return `
-     <tr>
-       <td class="p-2 border">${item.alat}</td>
-       <td class="p-2 border text-center">${item.qty}</td>
-       <td class="p-2 border text-center">${item.autoclave || acCode}</td>
-       <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
-       <td class="p-2 border text-center font-mono text-xs">${mulaiText}</td>
-       <td class="p-2 border text-center">${durasiCell}</td>
-     </tr>`;
-}).join('');
-}
+const acCode = String(document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
+  const acSess = _saSess(acCode);
+  const saBody = document.getElementById('sa_tableBody');
+  if (saBody) {
+    const fallbackActive = (APP_STATE.listSterilisasiAlat || []).filter(
+      it => String(it.autoclave || 'AC001').trim().toUpperCase() === acCode
+    );
+    const isRunningUnit = !!(acSess.isRunning || fallbackActive.length > 0);
+    const activeRows = (acSess.active && acSess.active.length) ? acSess.active : fallbackActive;
+    const rows = isRunningUnit ? activeRows : (acSess.draft || []);
+
+    saBody.innerHTML = rows.map((item, idx) => {
+      const mulaiText = isRunningUnit ? formatJamMenit(item.startTime) : 'Draft';
+      const durasiCell = isRunningUnit
+        ? `<span class="font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</span>`
+        : `<button type="button" onclick="removeDraftSterilItem('autoclave', '${acCode}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
+      return `
+        <tr>
+          <td class="p-2 border">${item.alat}</td>
+          <td class="p-2 border text-center">${item.qty}</td>
+          <td class="p-2 border text-center">${item.autoclave || acCode}</td>
+          <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
+          <td class="p-2 border text-center font-mono text-xs">${mulaiText}</td>
+          <td class="p-2 border text-center">${durasiCell}</td>
+        </tr>`;
+    }).join('');
+  }
+
+  const ovCode = String(document.getElementById('ov_kode')?.value || 'OV001').trim().toUpperCase();
+  const ovSess = _ovSess(ovCode);
+  const ovBody = document.getElementById('ov_tableBody');
+  if (ovBody) {
+    const fallbackActive = (APP_STATE.listSterilisasiOven || []).filter(
+      it => String(it.oven || 'OV001').trim().toUpperCase() === ovCode
+    );
+    const isRunningUnit = !!(ovSess.isRunning || fallbackActive.length > 0);
+    const activeRows = (ovSess.active && ovSess.active.length) ? ovSess.active : fallbackActive;
+    const rows = isRunningUnit ? activeRows : (ovSess.draft || []);
+
+    ovBody.innerHTML = rows.map((item, idx) => {
+      const mulaiText = isRunningUnit ? formatJamMenit(item.startTime) : 'Draft';
+      const durasiCell = isRunningUnit
+        ? `<span class="font-mono font-bold text-amber-700">${formatDuration(now - item.startTime)}</span>`
+        : `<button type="button" onclick="removeDraftSterilItem('oven', '${ovCode}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
+      return `
+        <tr>
+          <td class="p-2 border">${item.alat}</td>
+          <td class="p-2 border text-center">${item.qty}</td>
+          <td class="p-2 border text-center">${item.oven || ovCode}</td>
+          <td class="p-2 border text-center">${item.suhu}°C</td>
+          <td class="p-2 border text-center font-mono text-xs">${mulaiText}</td>
+          <td class="p-2 border text-center">${durasiCell}</td>
+        </tr>`;
+    }).join('');
+  }
 
 const ovCode = (document.getElementById('ov_kode')?.value || 'OV001').trim();
 const ovSess = _ovSess(ovCode);
