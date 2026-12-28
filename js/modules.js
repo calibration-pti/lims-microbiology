@@ -6,7 +6,7 @@ const cleaned = String(val || '')
 .toUpperCase();
 return cleaned || fallback;
 }
-
+ 
 function buildUniqueToolBatchCode(prefix, alatName, unitCode, indexOffset = 0) {
 const now = new Date();
 const pad = n => String(n).padStart(2, '0');
