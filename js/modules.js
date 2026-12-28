@@ -107,18 +107,6 @@ if (!map[k]) map[k] = { draft: [], active: [], isRunning: false, lastBatch: null
 return map[k];
 }
 
-function _syncActiveSterilLists() {
-const acMap = _saMap();
-APP_STATE.listSterilisasiAlat = Object.values(acMap)
-.filter(s => s && s.isRunning && Array.isArray(s.active))
-.flatMap(s => s.active);
-
-const ovMap = _ovMap();
-APP_STATE.listSterilisasiOven = Object.values(ovMap)
-.filter(s => s && s.isRunning && Array.isArray(s.active))
-.flatMap(s => s.active);
-}
-
 function _ovSess(code) {
 const k = String(code || 'OV001').trim();
 const map = _ovMap();
@@ -135,29 +123,29 @@ renderAllTimers();
 }
 // Helper syncrone tombol
 function syncSterilAlatButtons() {
-const acCode = (document.getElementById('sa_autoclave')?.value || 'AC001').trim();
-const acSess = _saSess(acCode);
-const saBtn = document.getElementById('sa_toggleTimerBtn');
-const saAdd = document.getElementById('sa_addBtn');
-if (saBtn) {
-saBtn.textContent = acSess.isRunning ? `Stop Timer (${acCode})` : `Mulai Timer (${acCode})`;
-saBtn.className = acSess.isRunning
-? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
-: 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
-}
-if (saAdd) saAdd.disabled = !!acSess.isRunning;
+  const acCode = (document.getElementById('sa_autoclave')?.value || 'AC001').trim();
+  const acSess = _saSess(acCode);
+  const saBtn = document.getElementById('sa_toggleTimerBtn');
+  const saAdd = document.getElementById('sa_addBtn');
+  if (saBtn) {
+    saBtn.textContent = acSess.isRunning ? `Stop Timer (${acCode})` : `Mulai Timer (${acCode})`;
+    saBtn.className = acSess.isRunning
+      ? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
+      : 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
+  }
+  if (saAdd) saAdd.disabled = !!acSess.isRunning;
 
-const ovCode = (document.getElementById('ov_kode')?.value || 'OV001').trim();
-const ovSess = _ovSess(ovCode);
-const ovBtn = document.getElementById('ov_toggleTimerBtn');
-const ovAdd = document.getElementById('ov_addBtn');
-if (ovBtn) {
-ovBtn.textContent = ovSess.isRunning ? `Stop Timer (${ovCode})` : `Mulai Timer (${ovCode})`;
-ovBtn.className = ovSess.isRunning
-? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
-: 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
-}
-if (ovAdd) ovAdd.disabled = !!ovSess.isRunning;
+  const ovCode = (document.getElementById('ov_kode')?.value || 'OV001').trim();
+  const ovSess = _ovSess(ovCode);
+  const ovBtn = document.getElementById('ov_toggleTimerBtn');
+  const ovAdd = document.getElementById('ov_addBtn');
+  if (ovBtn) {
+    ovBtn.textContent = ovSess.isRunning ? `Stop Timer (${ovCode})` : `Mulai Timer (${ovCode})`;
+    ovBtn.className = ovSess.isRunning
+      ? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
+      : 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
+  }
+  if (ovAdd) ovAdd.disabled = !!ovSess.isRunning;
 }
 
 // Helper Kode Unik Batch Inokulasi & Inkubasi
@@ -480,26 +468,10 @@ badgeAlat.classList.add('hidden');
 
 const runningItems = [];
 if (autoclaveList.length > 0) {
-const acMap = new Map();
-autoclaveList.forEach(item => {
-const code = String(item.autoclave || 'AC').trim() || 'AC';
-acMap.set(code, (acMap.get(code) || 0) + (Number(item.qty) || 0));
-});
-const acDetail = Array.from(acMap.entries())
-.map(([code, pcs]) => `${code}: ${pcs} pcs`)
-.join(', ');
-runningItems.push(`Sterilisasi alat (Autoclave - ${acDetail}) : ${totalAutoclavePcs} pcs`);
+runningItems.push(`Sterilisasi alat (Autoclave) : ${totalAutoclavePcs} pcs`);
 }
 if (ovenList.length > 0) {
-const ovMap = new Map();
-ovenList.forEach(item => {
-const code = String(item.oven || 'OV').trim() || 'OV';
-ovMap.set(code, (ovMap.get(code) || 0) + (Number(item.qty) || 0));
-});
-const ovDetail = Array.from(ovMap.entries())
-.map(([code, pcs]) => `${code}: ${pcs} pcs`)
-.join(', ');
-runningItems.push(`Sterilisasi alat (Oven - ${ovDetail}) : ${totalOvenPcs} pcs`);
+runningItems.push(`Sterilisasi alat (Oven) : ${totalOvenPcs} pcs`);
 }
 if (sterilMediaList.length > 0) {
 runningItems.push(`Sterilisasi media : ${sterilMediaList.length} item`);
@@ -568,76 +540,21 @@ const saBody = document.getElementById('sa_tableBody');
 if (saBody) {
 const rows = acSess.isRunning ? acSess.active : acSess.draft;
 saBody.innerHTML = (rows || []).map((item, idx) => {
-  const mulaiText = acSess.isRunning ? formatJamMenit(item.startTime) : 'Draft';
-  const durasiCell = acSess.isRunning
-    ? `<span class="font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</span>`
-    : `<button type="button" onclick="removeDraftSterilItem('autoclave', '${acCode}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
-  return `
-     <tr>
-       <td class="p-2 border">${item.alat}</td>
-       <td class="p-2 border text-center">${item.qty}</td>
-       <td class="p-2 border text-center">${item.autoclave || acCode}</td>
-       <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
-       <td class="p-2 border text-center font-mono text-xs">${mulaiText}</td>
-       <td class="p-2 border text-center">${durasiCell}</td>
-     </tr>`;
+const mulaiText = acSess.isRunning ? formatJamMenit(item.startTime) : 'Draft';
+const durasiCell = acSess.isRunning
+? `<span class="font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</span>`
+: `<button type="button" onclick="removeDraftSterilItem('autoclave', '${acCode}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
+return `
+    <tr>
+      <td class="p-2 border">${item.alat}</td>
+      <td class="p-2 border text-center">${item.qty}</td>
+      <td class="p-2 border text-center">${item.autoclave || acCode}</td>
+      <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
+      <td class="p-2 border text-center font-mono text-xs">${mulaiText}</td>
+      <td class="p-2 border text-center">${durasiCell}</td>
+    </tr>`;
 }).join('');
 }
-const acCode = String(document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
-  const acSess = _saSess(acCode);
-  const saBody = document.getElementById('sa_tableBody');
-  if (saBody) {
-    const fallbackActive = (APP_STATE.listSterilisasiAlat || []).filter(
-      it => String(it.autoclave || 'AC001').trim().toUpperCase() === acCode
-    );
-    const isRunningUnit = !!(acSess.isRunning || fallbackActive.length > 0);
-    const activeRows = (acSess.active && acSess.active.length) ? acSess.active : fallbackActive;
-    const rows = isRunningUnit ? activeRows : (acSess.draft || []);
-
-    saBody.innerHTML = rows.map((item, idx) => {
-      const mulaiText = isRunningUnit ? formatJamMenit(item.startTime) : 'Draft';
-      const durasiCell = isRunningUnit
-        ? `<span class="font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</span>`
-        : `<button type="button" onclick="removeDraftSterilItem('autoclave', '${acCode}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
-      return `
-        <tr>
-          <td class="p-2 border">${item.alat}</td>
-          <td class="p-2 border text-center">${item.qty}</td>
-          <td class="p-2 border text-center">${item.autoclave || acCode}</td>
-          <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
-          <td class="p-2 border text-center font-mono text-xs">${mulaiText}</td>
-          <td class="p-2 border text-center">${durasiCell}</td>
-        </tr>`;
-    }).join('');
-  }
-
-  const ovCode = String(document.getElementById('ov_kode')?.value || 'OV001').trim().toUpperCase();
-  const ovSess = _ovSess(ovCode);
-  const ovBody = document.getElementById('ov_tableBody');
-  if (ovBody) {
-    const fallbackActive = (APP_STATE.listSterilisasiOven || []).filter(
-      it => String(it.oven || 'OV001').trim().toUpperCase() === ovCode
-    );
-    const isRunningUnit = !!(ovSess.isRunning || fallbackActive.length > 0);
-    const activeRows = (ovSess.active && ovSess.active.length) ? ovSess.active : fallbackActive;
-    const rows = isRunningUnit ? activeRows : (ovSess.draft || []);
-
-    ovBody.innerHTML = rows.map((item, idx) => {
-      const mulaiText = isRunningUnit ? formatJamMenit(item.startTime) : 'Draft';
-      const durasiCell = isRunningUnit
-        ? `<span class="font-mono font-bold text-amber-700">${formatDuration(now - item.startTime)}</span>`
-        : `<button type="button" onclick="removeDraftSterilItem('oven', '${ovCode}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
-      return `
-        <tr>
-          <td class="p-2 border">${item.alat}</td>
-          <td class="p-2 border text-center">${item.qty}</td>
-          <td class="p-2 border text-center">${item.oven || ovCode}</td>
-          <td class="p-2 border text-center">${item.suhu}°C</td>
-          <td class="p-2 border text-center font-mono text-xs">${mulaiText}</td>
-          <td class="p-2 border text-center">${durasiCell}</td>
-        </tr>`;
-    }).join('');
-  }
 
 const ovCode = (document.getElementById('ov_kode')?.value || 'OV001').trim();
 const ovSess = _ovSess(ovCode);
@@ -826,7 +743,7 @@ const now = Date.now();
 sess.active = sess.draft.map(it => ({ ...it, autoclave: code, startTime: now }));
 sess.draft = [];
 sess.isRunning = true;
-_syncActiveSterilLists();
+APP_STATE.listSterilisasiAlat = sess.active;
 _saPersist();
 renderAllTimers();
 return;
@@ -861,7 +778,7 @@ APP_STATE.lastAutoclaveBatch = batchInfo;
 sess.lastBatch = batchInfo;
 sess.active = [];
 sess.isRunning = false;
-_syncActiveSterilLists();
+APP_STATE.listSterilisasiAlat = [];
 _saPersist();
 renderAllTimers();
 if (typeof renderSterilAlatBatchInfo === 'function') renderSterilAlatBatchInfo();
@@ -895,7 +812,7 @@ const now = Date.now();
 sess.active = sess.draft.map(it => ({ ...it, oven: code, startTime: now }));
 sess.draft = [];
 sess.isRunning = true;
-_syncActiveSterilLists();
+APP_STATE.listSterilisasiOven = sess.active;
 _saPersist();
 renderAllTimers();
 return;
@@ -930,7 +847,7 @@ APP_STATE.lastOvenBatch = batchInfo;
 sess.lastBatch = batchInfo;
 sess.active = [];
 sess.isRunning = false;
-_syncActiveSterilLists();
+APP_STATE.listSterilisasiOven = [];
 _saPersist();
 renderAllTimers();
 if (typeof renderSterilAlatBatchInfo === 'function') renderSterilAlatBatchInfo();
