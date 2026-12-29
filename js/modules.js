@@ -1360,61 +1360,142 @@ async function saveCekPH() {
   ]]);
 }
 
-// 7. Inokulasi
+// 7. Inokulasi (1 No Unik Pelarut, 1 Pengenceran, 5 Media Agar, Kode Komposit di-expand)
+APP_STATE.listInokulasi = Array.isArray(APP_STATE.listInokulasi) ? APP_STATE.listInokulasi : [];
+window.inokulasiRows = APP_STATE.listInokulasi;
+
+function escapeHtmlInok(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderInokulasiTable() {
+  const tbody = document.getElementById('inok_tableBody');
+  if (!tbody) return;
+
+  const list = Array.isArray(APP_STATE.listInokulasi) ? APP_STATE.listInokulasi : [];
+  const now = Date.now();
+
+  tbody.innerHTML = list.map((row, idx) => {
+    const durasiText = row.startTime && typeof formatDuration === 'function'
+      ? formatDuration(now - row.startTime)
+      : (row.durasi || '-');
+
+    return `
+      <tr>
+        <td class="p-2 border font-semibold">${escapeHtmlInok(row.komposit)}</td>
+        <td class="p-2 border">${escapeHtmlInok(row.noUnik)}</td>
+        <td class="p-2 border">${escapeHtmlInok(row.pengenceran)}</td>
+        <td class="p-2 border">${escapeHtmlInok(row.agar)}</td>
+        <td class="p-2 border">${escapeHtmlInok(durasiText)}</td>
+        <td class="p-2 border text-center">
+          <button type="button" onclick="hapusBarisInokulasi(${idx})" class="text-red-600 text-xs font-bold">Hapus</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function hapusBarisInokulasi(idx) {
+  if (!Array.isArray(APP_STATE.listInokulasi)) return;
+  APP_STATE.listInokulasi.splice(idx, 1);
+  window.inokulasiRows = APP_STATE.listInokulasi;
+  if (typeof savePersistedState === 'function') savePersistedState();
+  renderInokulasiTable();
+  if (typeof renderAllTimers === 'function') renderAllTimers();
+}
+
 function addInokulasi() {
-const noUnik = document.getElementById('inok_noUnik').value.trim();
-const pengenceran = document.getElementById('inok_pengenceran').value;
-const agar = document.getElementById('inok_agar').value.trim();
-const komposit = document.getElementById('inok_komposit').value.trim();
-if (!noUnik || !agar || !komposit) return alert("Lengkapi No Unik Media, Media Agar, dan Kode Komposit!");
-if (!Array.isArray(APP_STATE.listInokulasi)) APP_STATE.listInokulasi = [];
-APP_STATE.listInokulasi.push({ noUnik, pengenceran, agar, komposit, startTime: Date.now() });
-savePersistedState();
-document.getElementById('inok_komposit').value = '';
-renderAllTimers();
+  const noUnikEl = document.getElementById('inok_noUnik');
+  const pengEl = document.getElementById('inok_pengenceran');
+  const kompositEl = document.getElementById('inok_komposit');
+
+  if (!kompositEl) return alert('Elemen Kode Komposit tidak ditemukan!');
+
+  const noUnik = String(noUnikEl?.value || '').trim();
+  const pengenceran = String(pengEl?.value || '10^5').trim() || '10^5';
+  const komposit = String(kompositEl.value || '').trim();
+
+  const agars = [];
+  for (let i = 1; i <= 5; i++) {
+    const val = String(document.getElementById(`inok_agar_${i}`)?.value || '').trim();
+    if (val) agars.push(val);
+  }
+
+  if (!noUnik || agars.length === 0 || !komposit) {
+    return alert('Lengkapi No Unik Media Pelarut, minimal 1 Media Agar (1-5), dan Kode Komposit!');
+  }
+
+  if (!Array.isArray(APP_STATE.listInokulasi)) APP_STATE.listInokulasi = [];
+  const startTime = Date.now();
+
+  agars.forEach((agar) => {
+    APP_STATE.listInokulasi.push({ noUnik, pengenceran, agar, komposit, startTime });
+  });
+
+  window.inokulasiRows = APP_STATE.listInokulasi;
+  if (typeof savePersistedState === 'function') savePersistedState();
+
+  kompositEl.value = '';
+  kompositEl.focus();
+
+  renderInokulasiTable();
+  if (typeof renderAllTimers === 'function') renderAllTimers();
 }
 
 async function stopAndSaveInokulasi() {
-if (!APP_STATE.listInokulasi || APP_STATE.listInokulasi.length === 0) {
-return alert("Belum ada komposit di tabel!");
-}
-const now = Date.now();
-const ts = new Date().toLocaleString('id-ID');
-const mediaTag = extractMediaTagForBatch(APP_STATE.listInokulasi);
-const kodeUnikBatch = generateInokulasiBatchCode(mediaTag);
+  if (!APP_STATE.listInokulasi || APP_STATE.listInokulasi.length === 0) {
+    return alert('Belum ada komposit di tabel!');
+  }
 
-const rows = APP_STATE.listInokulasi.map(i => [
-ts, APP_STATE.currentPIC, i.noUnik, i.pengenceran, i.agar, i.komposit, formatDuration(now - i.startTime), kodeUnikBatch
-]);
+  const now = Date.now();
+  const ts = new Date().toLocaleString('id-ID');
+  const mediaTag = extractMediaTagForBatch(APP_STATE.listInokulasi);
+  const kodeUnikBatch = generateInokulasiBatchCode(mediaTag);
 
-const kompositList = [...new Set(APP_STATE.listInokulasi.map(i => String(i.komposit || '').trim()).filter(Boolean))];
+  const rows = APP_STATE.listInokulasi.map(i => [
+    ts,
+    APP_STATE.currentPIC,
+    i.noUnik,
+    i.pengenceran,
+    i.agar,
+    i.komposit,
+    formatDuration(now - i.startTime),
+    kodeUnikBatch
+  ]);
 
-if (await postToSheet('Inokulasi', rows)) {
-if (!Array.isArray(APP_STATE.inokulasiBatches)) {
-APP_STATE.inokulasiBatches = [];
-}
-APP_STATE.inokulasiBatches.unshift({
-kodeUnik: kodeUnikBatch,
-timestamp: ts,
-pic: APP_STATE.currentPIC || '',
-komposits: kompositList
-});
+  const kompositList = [
+    ...new Set(APP_STATE.listInokulasi.map(i => String(i.komposit || '').trim()).filter(Boolean))
+  ];
 
-APP_STATE.listInokulasi = [];
-window.inokulasiRows = APP_STATE.listInokulasi;
-renderInokulasiTable();
+  if (await postToSheet('Inokulasi', rows)) {
+    if (!Array.isArray(APP_STATE.inokulasiBatches)) {
+      APP_STATE.inokulasiBatches = [];
+    }
+    APP_STATE.inokulasiBatches.unshift({
+      kodeUnik: kodeUnikBatch,
+      timestamp: ts,
+      pic: APP_STATE.currentPIC || '',
+      komposits: kompositList
+    });
 
-savePersistedState();
-renderAllTimers();
-renderInokulasiBatchDropdown();
+    APP_STATE.listInokulasi = [];
+    window.inokulasiRows = APP_STATE.listInokulasi;
+    renderInokulasiTable();
 
-const box = document.getElementById('inok_uniqueResultBox');
-const codeText = document.getElementById('inok_uniqueCodeText');
-if (codeText) codeText.innerText = kodeUnikBatch;
-if (box) box.classList.remove('hidden');
+    if (typeof savePersistedState === 'function') savePersistedState();
+    if (typeof renderAllTimers === 'function') renderAllTimers();
+    if (typeof renderInokulasiBatchDropdown === 'function') renderInokulasiBatchDropdown();
+
+    const box = document.getElementById('inok_uniqueResultBox');
+    const codeText = document.getElementById('inok_uniqueCodeText');
+    if (codeText) codeText.innerText = kodeUnikBatch;
+    if (box) box.classList.remove('hidden');
   }
 }
-
 // 8. Inkubasi
 function addInkubasi() {
 const kode = document.getElementById('ink_kode').value;
