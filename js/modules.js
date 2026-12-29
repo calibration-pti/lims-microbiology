@@ -781,7 +781,8 @@ if (searchResult) searchResult.innerHTML = '';
 updateMenuDashboard();
 }
 //cek
-const autoclave = String(document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
+function addSterilisasiAlat() {
+  const autoclave = String(document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
   const sess = _saSess(autoclave);
   if (sess.isRunning) return alert(`Timer ${autoclave} sedang berjalan!`);
 
