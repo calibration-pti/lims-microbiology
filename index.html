@@ -569,9 +569,34 @@ Keluar
 <input type="text" id="ph_noUnik" name="x_ph_uid_701" class="flex-1 px-3 py-2" />
 </div>
 </div>
+
 <div>
-<label class="block text-xs font-bold mb-1">Hasil pH</label>
+<label for="ph_media_type" class="block text-xs font-bold mb-1">Tipe Media</label>
+<select id="ph_media_type" name="x_ph_type_703" class="w-full px-3 py-2 bg-white">
+<option value="">-- Pilih Tipe Media --</option>
+<option value="TSA">TSA (7,1 - 7,5)</option>
+<option value="SDA">SDA (5,4 - 5,8)</option>
+<option value="CA">CA (7,0 - 7,4)</option>
+<option value="MSA">MSA (7,2 - 7,6)</option>
+<option value="MCA">MCA (6,9 - 7,3)</option>
+<option value="SCDLP20">SCDLP20 (7,1 - 7,5)</option>
+<option value="EUGON LT">Eugon LT (6,8 - 7,2)</option>
+<option value="OTHER">Lainnya (Manual)</option>
+</select>
+</div>
+
+<div id="ph_media_custom_wrap" class="hidden">
+<label for="ph_media_custom" class="block text-xs font-bold mb-1">Nama Media Manual</label>
+<input type="text" id="ph_media_custom" name="x_ph_custom_704" placeholder="Contoh: MacConkey / Nutrient Broth" class="w-full px-3 py-2" />
+</div>
+
+<div>
+<label for="ph_hasil" class="block text-xs font-bold mb-1">Hasil pH</label>
 <input type="number" step="0.01" id="ph_hasil" name="x_ph_val_702" placeholder="7.20" class="w-full px-3 py-2" />
+<div class="flex items-center justify-between gap-2 mt-1.5 text-xs">
+<span id="ph_spec_info" class="text-slate-600 font-medium">Toleransi: -</span>
+<span id="ph_status_badge" class="px-2 py-0.5 rounded bg-slate-100 text-slate-500">-</span>
+</div>
 </div>
 </div>
 
@@ -585,7 +610,6 @@ Keluar
 <button type="button" onclick="logout()" class="bg-[#e52e2e] hover:bg-red-600 text-white font-bold text-sm px-5 py-1.5 rounded-xl">Keluar</button>
 </div>
 </section>
-
 <!-- 9. INOKULASI -->
 <section id="page-inokulasi" class="tab-hidden space-y-5 pt-2">
 <div class="subpage-card p-4 sm:p-6 shadow-sm">
