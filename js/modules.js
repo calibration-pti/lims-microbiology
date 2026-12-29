@@ -592,7 +592,7 @@ window.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>
           <div>
-            <label class="text-xs font-semibold text-amber-10">Hasil Timbang ${i} (ESP32)</label>
+            <label class="text-xs font-semibold text-amber-900">Hasil Timbang ${i} (ESP32)</label>
             <div class="flex gap-1 mt-1">
               <input type="number" step="0.01" id="ks_berat_${i}" name="x_ks_wt_${i}_320" placeholder="0.00" class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white font-semibold" />
             </div>
