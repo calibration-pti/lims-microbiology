@@ -588,7 +588,7 @@ window.addEventListener('DOMContentLoaded', () => {
           <div>
             <label class="text-xs font-semibold" style="color: #0f172a !important;">Sampel ${i} (No Material)</label>
             <div class="flex gap-1 mt-1">
-              <input type="text" id="ks_mat_${i}" name="x_ks_mat_${i}_310" maxlength="10" placeholder="Scan atau ketik no material..." class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white" />
+              <input type="text" id="ks_mat_${i}" name="x_ks_mat_${i}_310" maxlength="64" placeholder="Scan atau ketik no material..." class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white" />
             </div>
           </div>
           <div>
@@ -601,22 +601,36 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Pasang pembatas 10 karakter + Enter HID untuk semua input sampel
   for (let i = 1; i <= 5; i++) {
     const matEl = document.getElementById(`ks_mat_${i}`);
     if (!matEl) continue;
 
-    matEl.setAttribute('maxlength', '10');
+    matEl.setAttribute('maxlength', '64');
 
-    const clamp = () => {
-      const cleaned = matEl.value.replace(/[\r\n]/g, '');
-      if (cleaned.length > 10) matEl.value = cleaned.slice(0, 10);
+    const normalizeMatInput = () => {
+      const raw = matEl.value.replace(/[\r\n]/g, ' ').trim();
+      if (!raw) {
+        matEl.value = '';
+        return;
+      }
+
+      const hasSeparator = /\s/.test(raw);
+      const alphaNumLen = raw.split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, '').length;
+      if (hasSeparator || alphaNumLen > 12) {
+        matEl.value = extractSampleCode10or12(raw);
+      }
+    };
+
+    const clampOnCommit = () => {
+      const raw = matEl.value.replace(/[\r\n]/g, ' ').trim();
+      if (raw) matEl.value = extractSampleCode10or12(raw);
     };
 
     if (matEl.dataset.hidClampBound !== '1') {
       matEl.dataset.hidClampBound = '1';
-      matEl.addEventListener('input', clamp);
-      matEl.addEventListener('paste', () => setTimeout(clamp, 0));
+      matEl.addEventListener('input', normalizeMatInput);
+      matEl.addEventListener('paste', () => setTimeout(clampOnCommit, 0));
+      matEl.addEventListener('blur', clampOnCommit);
     }
 
     const focusBerat = () => {
@@ -628,14 +642,17 @@ window.addEventListener('DOMContentLoaded', () => {
     };
 
     if (typeof bindHidCompositeEnter === 'function') {
-      bindHidCompositeEnter(`ks_mat_${i}`, focusBerat);
+      bindHidCompositeEnter(`ks_mat_${i}`, () => {
+        clampOnCommit();
+        focusBerat();
+      });
     } else if (matEl.dataset.hidFallbackBound !== '1') {
       matEl.dataset.hidFallbackBound = '1';
       matEl.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.keyCode !== 13) return;
         e.preventDefault();
         e.stopPropagation();
-        clamp();
+        clampOnCommit();
         focusBerat();
       }, true);
     }
@@ -1163,40 +1180,61 @@ async function stopAndSaveSterilisasiOven(targetCode = null) {
   }
 }
 // 2. Komposit Sampel
+function extractSampleCode10or12(rawValue) {
+  const cleaned = String(rawValue || '')
+    .replace(/[\r\n]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+
+  if (!cleaned) return '';
+
+  const firstToken = cleaned.split(' ')[0].trim();
+  const alphaNum = firstToken.replace(/[^A-Za-z0-9]/g, '');
+
+  if (alphaNum.length === 12 || alphaNum.length === 10) {
+    return alphaNum.toUpperCase();
+  }
+
+  const prefixMatch = alphaNum.match(/^[A-Za-z0-9]{12}|^[A-Za-z0-9]{10}/);
+  if (prefixMatch) {
+    return prefixMatch[0].toUpperCase();
+  }
+
+  return firstToken.toUpperCase();
+}
+
 async function saveKompositSampel() {
-  const kode = document.getElementById('ks_kodeKomposit').value.trim();
-  if (!kode) return alert("Kode Komposit wajib diisi!");
+  const kodeEl = document.getElementById('ks_kodeKomposit');
+  const kode = String(kodeEl?.value || '').trim();
+  if (!kode) return alert('Kode Komposit wajib diisi!');
+
   const ts = new Date().toLocaleString('id-ID');
   const rows = [];
+
   for (let i = 1; i <= 5; i++) {
     const matEl = document.getElementById(`ks_mat_${i}`);
-    const mat = matEl.value.replace(/[\r\n]/g, '').trim().slice(0, 10); // <-- diubah
-    matEl.value = mat; // <-- sinkronkan tampilan input
-    const berat = document.getElementById(`ks_berat_${i}`).value;
+    const beratEl = document.getElementById(`ks_berat_${i}`);
+    if (!matEl || !beratEl) continue;
+
+    const mat = extractSampleCode10or12(matEl.value);
+    matEl.value = mat; // sinkronkan tampilan input
+
+    const berat = beratEl.value;
     if (mat) rows.push([ts, APP_STATE.currentPIC, kode, mat, berat || 0]);
   }
-  if (rows.length === 0) return alert("Isi minimal 1 sampel!");
+
+  if (rows.length === 0) return alert('Isi minimal 1 sampel!');
+
   if (await postToSheet('Komposit_Sampel', rows)) {
-    document.getElementById('ks_kodeKomposit').value = '';
+    if (kodeEl) kodeEl.value = '';
     for (let i = 1; i <= 5; i++) {
-      document.getElementById(`ks_mat_${i}`).value = '';
-      document.getElementById(`ks_berat_${i}`).value = '';
+      const matEl = document.getElementById(`ks_mat_${i}`);
+      const beratEl = document.getElementById(`ks_berat_${i}`);
+      if (matEl) matEl.value = '';
+      if (beratEl) beratEl.value = '';
     }
   }
 }
-
-// Sub-sampling
-async function saveSubSampling() {
-  const kode = document.getElementById('ss_kodeKomposit').value.trim();
-  const berat = document.getElementById('ss_berat').value;
-  if (!kode || !berat) return alert("Lengkapi Kode Komposit dan Hasil Timbang!");
-  const ts = new Date().toLocaleString('id-ID');
-  if (await postToSheet('Sub_Sampling', [[ts, APP_STATE.currentPIC, kode, berat]])) {
-    document.getElementById('ss_kodeKomposit').value = '';
-    document.getElementById('ss_berat').value = '';
-  }
-}
-
 // 3. Penimbangan Media
 async function savePenimbanganMedia() {
   const lot = document.getElementById('pm_lot').value.trim();
