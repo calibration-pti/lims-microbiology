@@ -195,6 +195,33 @@ _saPersist();
 renderAllTimers();
 }
 
+//Fungsi 10 karakter
+function bindCompositeScannerInput(inputId = 'scan_komposit', maxLen = 10) {
+  const el = document.getElementById(inputId);
+  if (!el || el.dataset.hidBound === '1') return;
+  el.dataset.hidBound = '1';
+
+  let scanTimer = null;
+
+  el.addEventListener('input', () => {
+    // Bersihkan spasi/newline bawaan scanner HID
+    let val = el.value.replace(/[\r\n]/g, '').trim();
+
+    if (val.length > maxLen) {
+      val = val.slice(0, maxLen); // potong ke 10 karakter
+      el.value = val;
+    }
+
+    // Opsional: tunggu jeda singkat (misal 80ms) setelah burst ketikan HID selesai
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(() => {
+      if (val.length === maxLen && typeof handleCompositeScan === 'function') {
+        handleCompositeScan(val);
+      }
+    }, 80);
+  });
+}
+
 //Helper toleransi pH media
 const MEDIA_PH_SPECS = {
   TSA:        { min: 7.1, max: 7.5, label: '7,1 - 7,5' },
@@ -572,6 +599,15 @@ container.innerHTML += `
       </div>`;
 }
 }
+
+// Pasang pembatas 10 karakter + Enter HID untuk semua input sampel
+  for (let i = 1; i <= 5; i++) {
+    if (typeof bindHidCompositeEnter === 'function') {
+      bindHidCompositeEnter(`ks_mat_${i}`, () => {
+        document.getElementById(`ks_berat_${i}`)?.focus();
+      });
+    }
+  }
 
 if (typeof applyAntiAutofillAttributes === 'function') {
 applyAntiAutofillAttributes();
@@ -1087,46 +1123,48 @@ async function stopAndSaveSterilisasiOven(targetCode = null) {
 }
 // 2. Komposit Sampel
 async function saveKompositSampel() {
-const kode = document.getElementById('ks_kodeKomposit').value.trim();
-if (!kode) return alert("Kode Komposit wajib diisi!");
-const ts = new Date().toLocaleString('id-ID');
-const rows = [];
-for (let i = 1; i <= 5; i++) {
-const mat = document.getElementById(`ks_mat_${i}`).value.trim();
-const berat = document.getElementById(`ks_berat_${i}`).value;
-if (mat) rows.push([ts, APP_STATE.currentPIC, kode, mat, berat || 0]);
-}
-if (rows.length === 0) return alert("Isi minimal 1 sampel!");
-if (await postToSheet('Komposit_Sampel', rows)) {
-document.getElementById('ks_kodeKomposit').value = '';
-for (let i = 1; i <= 5; i++) {
-document.getElementById(`ks_mat_${i}`).value = '';
-document.getElementById(`ks_berat_${i}`).value = '';
-}
-}
+  const kode = document.getElementById('ks_kodeKomposit').value.trim();
+  if (!kode) return alert("Kode Komposit wajib diisi!");
+  const ts = new Date().toLocaleString('id-ID');
+  const rows = [];
+  for (let i = 1; i <= 5; i++) {
+    const matEl = document.getElementById(`ks_mat_${i}`);
+    const mat = matEl.value.replace(/[\r\n]/g, '').trim().slice(0, 10); // <-- diubah
+    matEl.value = mat; // <-- sinkronkan tampilan input
+    const berat = document.getElementById(`ks_berat_${i}`).value;
+    if (mat) rows.push([ts, APP_STATE.currentPIC, kode, mat, berat || 0]);
+  }
+  if (rows.length === 0) return alert("Isi minimal 1 sampel!");
+  if (await postToSheet('Komposit_Sampel', rows)) {
+    document.getElementById('ks_kodeKomposit').value = '';
+    for (let i = 1; i <= 5; i++) {
+      document.getElementById(`ks_mat_${i}`).value = '';
+      document.getElementById(`ks_berat_${i}`).value = '';
+    }
+  }
 }
 
 // Sub-sampling
 async function saveSubSampling() {
-const kode = document.getElementById('ss_kodeKomposit').value.trim();
-const berat = document.getElementById('ss_berat').value;
-if (!kode || !berat) return alert("Lengkapi Kode Komposit dan Hasil Timbang!");
-const ts = new Date().toLocaleString('id-ID');
-if (await postToSheet('Sub_Sampling', [[ts, APP_STATE.currentPIC, kode, berat]])) {
-document.getElementById('ss_kodeKomposit').value = '';
-document.getElementById('ss_berat').value = '';
-}
+  const kode = document.getElementById('ss_kodeKomposit').value.trim();
+  const berat = document.getElementById('ss_berat').value;
+  if (!kode || !berat) return alert("Lengkapi Kode Komposit dan Hasil Timbang!");
+  const ts = new Date().toLocaleString('id-ID');
+  if (await postToSheet('Sub_Sampling', [[ts, APP_STATE.currentPIC, kode, berat]])) {
+    document.getElementById('ss_kodeKomposit').value = '';
+    document.getElementById('ss_berat').value = '';
+  }
 }
 
 // 3. Penimbangan Media
 async function savePenimbanganMedia() {
-const lot = document.getElementById('pm_lot').value.trim();
-const kode = document.getElementById('pm_kode').value.trim();
-const berat = document.getElementById('pm_berat').value;
-if (!lot || !kode || !berat) return alert("Lengkapi Lot, Kode Media, dan Hasil Timbang!");
-const noUnik = buildNoUnikMedia(lot, kode);
-const ts = new Date().toLocaleString('id-ID');
-await postToSheet('Penimbangan_Media', [[ts, APP_STATE.currentPIC, lot, kode, berat, noUnik]]);
+  const lot = document.getElementById('pm_lot').value.trim();
+  const kode = document.getElementById('pm_kode').value.trim();
+  const berat = document.getElementById('pm_berat').value;
+  if (!lot || !kode || !berat) return alert("Lengkapi Lot, Kode Media, dan Hasil Timbang!");
+  const noUnik = buildNoUnikMedia(lot, kode);
+  const ts = new Date().toLocaleString('id-ID');
+  await postToSheet('Penimbangan_Media', [[ts, APP_STATE.currentPIC, lot, kode, berat, noUnik]]);
 }
 
 function generateMediaQR() {
