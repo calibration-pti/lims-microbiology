@@ -586,7 +586,7 @@ window.addEventListener('DOMContentLoaded', () => {
       container.innerHTML += `
         <div class="p-3 border rounded-lg bg-slate-50 grid grid-cols-1 md:grid-cols-2 gap-2">
           <div>
-            <label class="text-xs font-semibold text-amber-10">Sampel ${i} (No Material)</label>
+            <label class="text-xs font-semibold text-amber-900">Sampel ${i} (No Material)</label>
             <div class="flex gap-1 mt-1">
               <input type="text" id="ks_mat_${i}" name="x_ks_mat_${i}_310" maxlength="10" placeholder="Scan atau ketik no material..." class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white" />
             </div>
