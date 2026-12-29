@@ -9,7 +9,13 @@ const DEFAULT_STATE = {
   listSterilisasiOven: [],
   listSterilisasiMedia: [],
   listInokulasi: [],
-  listInkubasi: []
+  listInkubasi: [],
+  _saUnits: null,
+  _ovUnits: null,
+  lastAutoclaveBatch: null,
+  lastOvenBatch: null,
+  inokulasiBatches: [],
+  completedInkubasiBatches: []
 };
 
 function loadPersistedState() {
@@ -20,10 +26,16 @@ function loadPersistedState() {
     return {
       currentPIC: parsed.currentPIC || null,
       listSterilisasiAlat: Array.isArray(parsed.listSterilisasiAlat) ? parsed.listSterilisasiAlat : [],
-       listSterilisasiOven: Array.isArray(parsed.listSterilisasiOven) ? parsed.listSterilisasiOven : [],
+      listSterilisasiOven: Array.isArray(parsed.listSterilisasiOven) ? parsed.listSterilisasiOven : [],
       listSterilisasiMedia: Array.isArray(parsed.listSterilisasiMedia) ? parsed.listSterilisasiMedia : [],
       listInokulasi: Array.isArray(parsed.listInokulasi) ? parsed.listInokulasi : [],
-      listInkubasi: Array.isArray(parsed.listInkubasi) ? parsed.listInkubasi : []
+      listInkubasi: Array.isArray(parsed.listInkubasi) ? parsed.listInkubasi : [],
+      _saUnits: parsed._saUnits && typeof parsed._saUnits === 'object' ? parsed._saUnits : null,
+      _ovUnits: parsed._ovUnits && typeof parsed._ovUnits === 'object' ? parsed._ovUnits : null,
+      lastAutoclaveBatch: parsed.lastAutoclaveBatch || null,
+      lastOvenBatch: parsed.lastOvenBatch || null,
+      inokulasiBatches: Array.isArray(parsed.inokulasiBatches) ? parsed.inokulasiBatches : [],
+      completedInkubasiBatches: Array.isArray(parsed.completedInkubasiBatches) ? parsed.completedInkubasiBatches : []
     };
   } catch (err) {
     return { ...DEFAULT_STATE };
@@ -38,7 +50,13 @@ function savePersistedState() {
       listSterilisasiOven: APP_STATE.listSterilisasiOven,
       listSterilisasiMedia: APP_STATE.listSterilisasiMedia,
       listInokulasi: APP_STATE.listInokulasi,
-      listInkubasi: APP_STATE.listInkubasi
+      listInkubasi: APP_STATE.listInkubasi,
+      _saUnits: APP_STATE._saUnits || null,
+      _ovUnits: APP_STATE._ovUnits || null,
+      lastAutoclaveBatch: APP_STATE.lastAutoclaveBatch || null,
+      lastOvenBatch: APP_STATE.lastOvenBatch || null,
+      inokulasiBatches: Array.isArray(APP_STATE.inokulasiBatches) ? APP_STATE.inokulasiBatches : [],
+      completedInkubasiBatches: Array.isArray(APP_STATE.completedInkubasiBatches) ? APP_STATE.completedInkubasiBatches : []
     };
     localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(toSave));
   } catch (err) {}
@@ -49,3 +67,4 @@ const APP_STATE = {
   ...loadPersistedState(),
   html5QrCode: null
 };
+window.APP_STATE = APP_STATE;
