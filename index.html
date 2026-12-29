@@ -812,17 +812,22 @@ Keluar
 
 <script>
 function applyAntiAutofillAttributes() {
-document.querySelectorAll('input, select').forEach(el => {
-if (el.type !== 'password') {
-el.setAttribute('autocomplete', 'off');
-el.setAttribute('autocorrect', 'off');
-el.setAttribute('autocapitalize', 'off');
-el.setAttribute('spellcheck', 'false');
-}
-});
+  document.querySelectorAll('input, select').forEach(el => {
+    if (el.type !== 'password') {
+      el.setAttribute('autocomplete', 'off');
+      el.setAttribute('autocorrect', 'off');
+      el.setAttribute('autocapitalize', 'off');
+      el.setAttribute('spellcheck', 'false');
+    }
+  });
 }
 
-document.addEventListener('DOMContentLoaded', applyAntiAutofillAttributes);
+document.addEventListener('DOMContentLoaded', () => {
+  applyAntiAutofillAttributes();
+  if (typeof bindSearchHidInput === 'function') {
+    bindSearchHidInput();
+  }
+});
 </script>
 
 <!-- PEMANGGILAN MODUL JAVASCRIPT TERPISAH -->
