@@ -610,6 +610,7 @@ Keluar
 <button type="button" onclick="logout()" class="bg-[#e52e2e] hover:bg-red-600 text-white font-bold text-sm px-5 py-1.5 rounded-xl">Keluar</button>
 </div>
 </section>
+  
 <!-- 9. INOKULASI -->
 <section id="page-inokulasi" class="tab-hidden space-y-5 pt-2">
 <div class="subpage-card p-4 sm:p-6 shadow-sm">
@@ -621,10 +622,9 @@ Keluar
 <div class="subpage-form-panel p-4 sm:p-5 space-y-4 mb-5">
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-white/20">
     <div>
-      <label class="block text-xs font-bold mb-1">No Unik Media Pelarut (1x)</label>
+      <label class="block text-xs font-bold mb-1">No Unik Media Pelarut </label>
       <div class="flex gap-1.5">
         <input type="text" id="inok_noUnik" name="x_inok_uid_801" placeholder="No unik pelarut..." class="w-full px-2.5 py-2 text-sm" />
-        <button type="button" onclick="openScanner('inok_noUnik')" class="btn-theme-yellow px-2.5 py-1.5 text-xs shrink-0">📷</button>
       </div>
     </div>
 
@@ -644,35 +644,30 @@ Keluar
         <label class="block text-[11px] font-bold mb-1">Media Agar 1</label>
         <div class="flex gap-1">
           <input type="text" id="inok_agar_1" placeholder="Agar 1..." class="w-full px-2 py-1.5 text-sm" />
-          <button type="button" onclick="openScanner('inok_agar_1')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
         </div>
       </div>
       <div>
         <label class="block text-[11px] font-bold mb-1">Media Agar 2</label>
         <div class="flex gap-1">
           <input type="text" id="inok_agar_2" placeholder="Agar 2..." class="w-full px-2 py-1.5 text-sm" />
-          <button type="button" onclick="openScanner('inok_agar_2')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
         </div>
       </div>
       <div>
         <label class="block text-[11px] font-bold mb-1">Media Agar 3</label>
         <div class="flex gap-1">
           <input type="text" id="inok_agar_3" placeholder="Agar 3..." class="w-full px-2 py-1.5 text-sm" />
-          <button type="button" onclick="openScanner('inok_agar_3')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
         </div>
       </div>
       <div>
         <label class="block text-[11px] font-bold mb-1">Media Agar 4</label>
         <div class="flex gap-1">
           <input type="text" id="inok_agar_4" placeholder="Agar 4..." class="w-full px-2 py-1.5 text-sm" />
-          <button type="button" onclick="openScanner('inok_agar_4')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
         </div>
       </div>
       <div>
         <label class="block text-[11px] font-bold mb-1">Media Agar 5</label>
         <div class="flex gap-1">
           <input type="text" id="inok_agar_5" placeholder="Agar 5..." class="w-full px-2 py-1.5 text-sm" />
-          <button type="button" onclick="openScanner('inok_agar_5')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
         </div>
       </div>
     </div>
@@ -683,7 +678,6 @@ Keluar
       <label class="block text-xs font-bold mb-1">Kode Komposit</label>
       <div class="flex gap-2">
         <input type="text" id="inok_komposit" name="x_inok_comp_804" placeholder="Scan / ketik Kode Komposit..." class="flex-1 px-3 py-2 text-sm" />
-        <button type="button" onclick="openScanner('inok_komposit', addInokulasi, true)" class="btn-theme-yellow px-3.5 py-2 text-xs sm:text-sm shrink-0">📷 Scan</button>
       </div>
     </div>
     <button type="button" onclick="addInokulasi()" class="btn-theme-yellow w-full py-2.5 text-sm sm:text-base">+ Tambah</button>
