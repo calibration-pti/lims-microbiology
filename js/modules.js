@@ -1385,7 +1385,7 @@ async function stopAndSaveInokulasi() {
     String(agar || '')
       .trim()
       .toUpperCase()
-      .replace(/[^A-Z0-9_-]+/g, '');
+      .replace(/[^A-Z0-9]+/g, '');
 
   const batchMediaCodes = new Set(
     APP_STATE.listInokulasi
@@ -1393,22 +1393,32 @@ async function stopAndSaveInokulasi() {
       .filter(Boolean)
   );
 
-  // Buang suffix '-MEDIA' paling akhir hanya jika cocok dengan media batch atau mediaTag
-  const mediaTagNorm = normalizeMediaCode(mediaTag);
-  const lastDashMatch = withoutPlus.match(/^(.*?)-([A-Z0-9_-]+)$/i);
-  let baseBatchCode = withoutPlus;
+  // Pecah mediaTag gabungan (misal "SDA+TSA+MSA" atau "SDA,TSA") agar ikut terdeteksi
+  String(mediaTag || '')
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .map(normalizeMediaCode)
+    .filter(Boolean)
+    .forEach(code => batchMediaCodes.add(code));
 
-  if (lastDashMatch) {
-    const [, prefix, tail] = lastDashMatch;
+  // Buang suffix '-MEDIA' di paling akhir selama cocok dengan media di batch (maksimal 3x)
+  let baseBatchCode = withoutPlus;
+  for (let step = 0; step < 3; step++) {
+    const match = baseBatchCode.match(/^(.*?)-([A-Z0-9]+)$/i);
+    if (!match) break;
+
+    const [, prefix, tail] = match;
     const tailNorm = normalizeMediaCode(tail);
-    if (batchMediaCodes.has(tailNorm) || (mediaTagNorm && tailNorm === mediaTagNorm)) {
+    if (batchMediaCodes.has(tailNorm)) {
       baseBatchCode = prefix;
+    } else {
+      break;
     }
   }
 
   const rows = APP_STATE.listInokulasi.map(i => {
     const mediaCode = normalizeMediaCode(i.agar) || 'MEDIA';
-    const kodeUnikRow = `${baseBatchCode}-${mediaCode}`; // ganti ke `${baseBatchCode}+${mediaCode}` jika ingin pakai '+'
+    const kodeUnikRow = `${baseBatchCode}-${mediaCode}`;
 
     return [
       ts,
