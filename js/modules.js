@@ -436,6 +436,81 @@ if (item && item.batchCode) completed.add(String(item.batchCode).trim());
 return completed;
 }
 
+// 5 media agar
+window.inokulasiRows = window.inokulasiRows || [];
+
+function escapeHtmlInok(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderInokulasiTable() {
+  const tbody = document.getElementById('inok_tableBody');
+  if (!tbody) return;
+
+  tbody.innerHTML = window.inokulasiRows.map((row, idx) => `
+    <tr>
+      <td class="p-2 border font-semibold">${escapeHtmlInok(row.kodeKomposit)}</td>
+      <td class="p-2 border">${escapeHtmlInok(row.noUnikMedia)}</td>
+      <td class="p-2 border">${escapeHtmlInok(row.pengenceran)}</td>
+      <td class="p-2 border">${escapeHtmlInok(row.mediaAgar)}</td>
+      <td class="p-2 border">${escapeHtmlInok(row.durasi || '-')}</td>
+      <td class="p-2 border text-center">
+        <button type="button" onclick="hapusBarisInokulasi(${idx})" class="text-red-600 text-xs font-bold">Hapus</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function hapusBarisInokulasi(idx) {
+  window.inokulasiRows.splice(idx, 1);
+  renderInokulasiTable();
+}
+
+function addInokulasi() {
+  const compEl = document.getElementById('inok_komposit');
+  const kodeKomposit = (compEl?.value || '').trim();
+  if (!kodeKomposit) {
+    alert('Isi atau scan Kode Komposit dulu.');
+    compEl?.focus();
+    return;
+  }
+
+  const pengenceran = document.getElementById('inok_pengenceran')?.value || '10^5';
+
+  const entries = [];
+  for (let i = 1; i <= 5; i++) {
+    const agar = (document.getElementById(`inok_agar_${i}`)?.value || '').trim();
+    if (!agar) continue;
+    const noUnik = (document.getElementById(`inok_noUnik_${i}`)?.value || '').trim() || `MEDIA-${i}`;
+    entries.push({ noUnikMedia: noUnik, mediaAgar: agar });
+  }
+
+  if (entries.length === 0) {
+    alert('Isi minimal 1 Media Agar (slot 1 s/d 5).');
+    document.getElementById('inok_agar_1')?.focus();
+    return;
+  }
+
+  entries.forEach((item) => {
+    window.inokulasiRows.push({
+      kodeKomposit,
+      noUnikMedia: item.noUnikMedia,
+      pengenceran,
+      mediaAgar: item.mediaAgar,
+      durasi: '-'
+    });
+  });
+
+  renderInokulasiTable();
+
+  compEl.value = '';
+  compEl.focus();
+}
+
 function renderInokulasiBatchDropdown() {
 const selectEl = document.getElementById('ink_kodeUnikInokulasi');
 if (!selectEl) return;
