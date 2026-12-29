@@ -619,7 +619,15 @@ Keluar
 </div>
 
 <div class="subpage-form-panel p-4 sm:p-5 space-y-4 mb-5">
-  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-white/20">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-3 border-b border-white/20">
+    <div>
+      <label class="block text-xs font-bold mb-1">No Unik Media Pelarut</label>
+      <div class="flex gap-1.5">
+        <input type="text" id="inok_noUnik" name="x_inok_uid_801" placeholder="No unik pelarut..." class="w-full px-2.5 py-2 text-sm" />
+        <button type="button" onclick="openScanner('inok_noUnik')" class="btn-theme-yellow px-2.5 py-1.5 text-xs shrink-0">📷</button>
+      </div>
+    </div>
+
     <div>
       <label class="block text-xs font-bold mb-1">Faktor Pengenceran</label>
       <select id="inok_pengenceran" name="x_inok_dil_802" class="w-full px-2.5 py-2 text-sm font-bold">
@@ -627,99 +635,52 @@ Keluar
         <option value="10^10">10^10</option>
       </select>
     </div>
+
     <div>
       <label class="block text-xs font-bold mb-1">Kode Komposit</label>
-      <div class="flex gap-2">
-        <input type="text" id="inok_komposit" name="x_inok_comp_804" placeholder="Scan Kode Komposit..." class="flex-1 px-3 py-2 text-sm" />
-        <button type="button" onclick="openScanner('inok_komposit', addInokulasi, true)" class="btn-theme-yellow px-3.5 py-2 text-xs sm:text-sm shrink-0">📷 Scan</button>
+      <div class="flex gap-1.5">
+        <input type="text" id="inok_komposit" name="x_inok_comp_804" placeholder="Scan Kode Komposit..." class="w-full px-2.5 py-2 text-sm" />
+        <button type="button" onclick="openScanner('inok_komposit', addInokulasi, true)" class="btn-theme-yellow px-2.5 py-1.5 text-xs shrink-0">📷</button>
       </div>
     </div>
   </div>
 
-  <!-- 5 Slot Media Agar (1 s/d 5) -->
-  <div class="space-y-2.5">
+  <!-- 5 Slot Media Agar -->
+  <div class="space-y-2">
     <div class="text-xs font-extrabold tracking-wide uppercase">Media Agar (Isi 1 s/d 5)</div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-white/10 p-2.5 rounded-xl">
-      <div>
-        <label class="block text-[11px] font-bold mb-1">No Unik Media 1</label>
-        <div class="flex gap-1.5">
-          <input type="text" id="inok_noUnik_1" placeholder="Opsional..." class="w-full px-2.5 py-1.5 text-sm" />
-          <button type="button" onclick="openScanner('inok_noUnik_1')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
-        </div>
-      </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
       <div>
         <label class="block text-[11px] font-bold mb-1">Media Agar 1</label>
-        <div class="flex gap-1.5">
-          <input type="text" id="inok_agar_1" placeholder="Wajib diisi jika pakai slot 1" class="w-full px-2.5 py-1.5 text-sm" />
+        <div class="flex gap-1">
+          <input type="text" id="inok_agar_1" placeholder="Agar 1..." class="w-full px-2 py-1.5 text-sm" />
           <button type="button" onclick="openScanner('inok_agar_1')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-white/10 p-2.5 rounded-xl">
-      <div>
-        <label class="block text-[11px] font-bold mb-1">No Unik Media 2</label>
-        <div class="flex gap-1.5">
-          <input type="text" id="inok_noUnik_2" placeholder="Opsional..." class="w-full px-2.5 py-1.5 text-sm" />
-          <button type="button" onclick="openScanner('inok_noUnik_2')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
         </div>
       </div>
       <div>
         <label class="block text-[11px] font-bold mb-1">Media Agar 2</label>
-        <div class="flex gap-1.5">
-          <input type="text" id="inok_agar_2" placeholder="Opsional..." class="w-full px-2.5 py-1.5 text-sm" />
+        <div class="flex gap-1">
+          <input type="text" id="inok_agar_2" placeholder="Agar 2..." class="w-full px-2 py-1.5 text-sm" />
           <button type="button" onclick="openScanner('inok_agar_2')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-white/10 p-2.5 rounded-xl">
-      <div>
-        <label class="block text-[11px] font-bold mb-1">No Unik Media 3</label>
-        <div class="flex gap-1.5">
-          <input type="text" id="inok_noUnik_3" placeholder="Opsional..." class="w-full px-2.5 py-1.5 text-sm" />
-          <button type="button" onclick="openScanner('inok_noUnik_3')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
         </div>
       </div>
       <div>
         <label class="block text-[11px] font-bold mb-1">Media Agar 3</label>
-        <div class="flex gap-1.5">
-          <input type="text" id="inok_agar_3" placeholder="Opsional..." class="w-full px-2.5 py-1.5 text-sm" />
+        <div class="flex gap-1">
+          <input type="text" id="inok_agar_3" placeholder="Agar 3..." class="w-full px-2 py-1.5 text-sm" />
           <button type="button" onclick="openScanner('inok_agar_3')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-white/10 p-2.5 rounded-xl">
-      <div>
-        <label class="block text-[11px] font-bold mb-1">No Unik Media 4</label>
-        <div class="flex gap-1.5">
-          <input type="text" id="inok_noUnik_4" placeholder="Opsional..." class="w-full px-2.5 py-1.5 text-sm" />
-          <button type="button" onclick="openScanner('inok_noUnik_4')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
         </div>
       </div>
       <div>
         <label class="block text-[11px] font-bold mb-1">Media Agar 4</label>
-        <div class="flex gap-1.5">
-          <input type="text" id="inok_agar_4" placeholder="Opsional..." class="w-full px-2.5 py-1.5 text-sm" />
+        <div class="flex gap-1">
+          <input type="text" id="inok_agar_4" placeholder="Agar 4..." class="w-full px-2 py-1.5 text-sm" />
           <button type="button" onclick="openScanner('inok_agar_4')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-white/10 p-2.5 rounded-xl">
-      <div>
-        <label class="block text-[11px] font-bold mb-1">No Unik Media 5</label>
-        <div class="flex gap-1.5">
-          <input type="text" id="inok_noUnik_5" placeholder="Opsional..." class="w-full px-2.5 py-1.5 text-sm" />
-          <button type="button" onclick="openScanner('inok_noUnik_5')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
         </div>
       </div>
       <div>
         <label class="block text-[11px] font-bold mb-1">Media Agar 5</label>
-        <div class="flex gap-1.5">
-          <input type="text" id="inok_agar_5" placeholder="Opsional..." class="w-full px-2.5 py-1.5 text-sm" />
+        <div class="flex gap-1">
+          <input type="text" id="inok_agar_5" placeholder="Agar 5..." class="w-full px-2 py-1.5 text-sm" />
           <button type="button" onclick="openScanner('inok_agar_5')" class="btn-theme-yellow px-2 py-1 text-xs shrink-0">📷</button>
         </div>
       </div>
