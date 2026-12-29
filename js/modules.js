@@ -270,10 +270,11 @@ function syncCekPhSpecUI() {
   const res = evaluateMediaPh(mediaName, phEl.value);
 
   if (specEl) {
-    specEl.textContent = res.spec
-      ? `Toleransi (${res.key}): ${res.specText}`
-      : 'Toleransi: tidak terdaftar';
-  }
+  const mediaLabel = res.spec?.key || mediaName || '-';
+  specEl.textContent = res.spec
+    ? `Toleransi (${mediaLabel}): ${res.specText}`
+    : 'Toleransi: tidak terdaftar';
+}
 
   if (!badgeEl) return;
   if (res.status === 'OK') {
