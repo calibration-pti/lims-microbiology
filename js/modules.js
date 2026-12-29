@@ -888,14 +888,23 @@ smBody.innerHTML = (APP_STATE.listSterilisasiMedia || []).map(item => `
 
 const inokBody = document.getElementById('inok_tableBody');
 if (inokBody) {
-inokBody.innerHTML = (APP_STATE.listInokulasi || []).map(item => `
-    <tr>
-      <td class="p-2 border font-mono">${item.komposit}</td>
-      <td class="p-2 border font-mono">${item.noUnik}</td>
-      <td class="p-2 border text-center">${item.pengenceran}</td>
-      <td class="p-2 border">${item.agar}</td>
-      <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
-    </tr>`).join('');
+  if (typeof renderInokulasiTable === 'function') {
+    renderInokulasiTable();
+  } else {
+    inokBody.innerHTML = (APP_STATE.listInokulasi || []).map((item, idx) => `
+      <tr>
+        <td class="p-2 border font-mono">${item.komposit}</td>
+        <td class="p-2 border font-mono">${item.noUnik}</td>
+        <td class="p-2 border text-center">${item.pengenceran}</td>
+        <td class="p-2 border">${item.agar}</td>
+        <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
+        <td class="p-2 border text-center">
+          <button type="button" onclick="hapusBarisInokulasi(${idx})" class="px-2 py-1 rounded bg-red-600 text-white text-xs font-bold">
+            Hapus
+          </button>
+        </td>
+      </tr>`).join('');
+  }
 }
 
 const inkBody = document.getElementById('ink_tableBody');
