@@ -559,6 +559,22 @@ badgeAlat.classList.add('hidden');
 }
 }
 
+const setBadge = (id, count) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (count > 0) {
+    el.innerText = count;
+    el.classList.remove('hidden');
+  } else {
+    el.classList.add('hidden');
+  }
+};
+
+setBadge('badgeSterilAlat', totalAlatPcs);
+setBadge('badgeSterilMedia', sterilMediaList.length);
+setBadge('badgeInokulasi', inokList.length);
+setBadge('badgeInkubasi', inkList.length);
+
 const runningItems = [];
 if (autoclaveList.length > 0) {
   const acMap = new Map();
