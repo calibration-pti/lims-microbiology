@@ -195,6 +195,113 @@ _saPersist();
 renderAllTimers();
 }
 
+//Helper toleransi pH media
+const MEDIA_PH_SPECS = {
+  TSA:        { min: 7.1, max: 7.5, label: '7,1 - 7,5' },
+  SDA:        { min: 5.4, max: 5.8, label: '5,4 - 5,8' },
+  CA:         { min: 7.0, max: 7.4, label: '7,0 - 7,4' },
+  MSA:        { min: 7.2, max: 7.6, label: '7,2 - 7,6' },
+  MCA:        { min: 6.9, max: 7.3, label: '6,9 - 7,3' },
+  SCDLP20:    { min: 7.1, max: 7.5, label: '7,1 - 7,5' },
+  'EUGON LT': { min: 6.8, max: 7.2, label: '6,8 - 7,2' }
+};
+
+function _normalizeMediaKey(name) {
+  return String(name || '').trim().toUpperCase().replace(/\s+/g, ' ');
+}
+
+function getMediaPhSpec(name) {
+  const key = _normalizeMediaKey(name);
+  if (!key || key === 'OTHER') return null;
+  if (MEDIA_PH_SPECS[key]) return { key, ...MEDIA_PH_SPECS[key] };
+
+  const foundKey = Object.keys(MEDIA_PH_SPECS).find(k => key.includes(k));
+  return foundKey ? { key: foundKey, ...MEDIA_PH_SPECS[foundKey] } : null;
+}
+
+function evaluateMediaPh(mediaName, actualPhRaw) {
+  const spec = getMediaPhSpec(mediaName);
+  const normalized = String(actualPhRaw ?? '').replace(',', '.').trim();
+  const actual = normalized === '' ? NaN : Number(normalized);
+
+  if (!spec) {
+    return {
+      spec: null,
+      specText: '-',
+      actual: Number.isFinite(actual) ? actual : null,
+      status: Number.isFinite(actual) ? 'NO_SPEC' : 'PENDING'
+    };
+  }
+
+  if (!Number.isFinite(actual)) {
+    return { spec, specText: spec.label, actual: null, status: 'PENDING' };
+  }
+
+  const ok = actual >= spec.min && actual <= spec.max;
+  return { spec, specText: spec.label, actual, status: ok ? 'OK' : 'OOS' };
+}
+
+function _getSelectedPhMediaName() {
+  const typeEl = document.getElementById('ph_media_type');
+  const customWrap = document.getElementById('ph_media_custom_wrap');
+  const customEl = document.getElementById('ph_media_custom');
+  const legacyEl = document.getElementById('ph_media');
+
+  if (typeEl) {
+    const val = String(typeEl.value || '').trim();
+    if (val === 'OTHER') {
+      if (customWrap) customWrap.classList.remove('hidden');
+      return String(customEl?.value || '').trim() || 'OTHER';
+    }
+    if (customWrap) customWrap.classList.add('hidden');
+    return val;
+  }
+
+  return String(legacyEl?.value || '').trim();
+}
+
+function syncCekPhSpecUI() {
+  const phEl = document.getElementById('ph_hasil');
+  const specEl = document.getElementById('ph_spec_info');
+  const badgeEl = document.getElementById('ph_status_badge');
+  if (!phEl) return;
+
+  const mediaName = _getSelectedPhMediaName();
+  const res = evaluateMediaPh(mediaName, phEl.value);
+
+  if (specEl) {
+    specEl.textContent = res.spec
+      ? `Toleransi (${res.key}): ${res.specText}`
+      : 'Toleransi: tidak terdaftar';
+  }
+
+  if (!badgeEl) return;
+  if (res.status === 'OK') {
+    badgeEl.textContent = 'MEMENUHI (OK)';
+    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-emerald-100 text-emerald-700 font-semibold';
+  } else if (res.status === 'OOS') {
+    badgeEl.textContent = 'TIDAK MEMENUHI (OOS)';
+    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-rose-100 text-rose-700 font-semibold';
+  } else if (res.status === 'NO_SPEC') {
+    badgeEl.textContent = 'CEK MANUAL';
+    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-amber-100 text-amber-700 font-semibold';
+  } else {
+    badgeEl.textContent = '-';
+    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-500';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  ['ph_media_type', 'ph_media_custom', 'ph_media', 'ph_value'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', syncCekPhSpecUI);
+    el.addEventListener('input', syncCekPhSpecUI);
+  });
+  syncCekPhSpecUI();
+});
+
+
 // Helper syncrone tombol
 function syncSterilAlatButtons() {
   const acCode = (document.getElementById('sa_autoclave')?.value || 'AC001').trim();
@@ -1077,11 +1184,33 @@ renderAllTimers();
 
 // 6. Cek pH Media
 async function saveCekPH() {
-const noUnik = document.getElementById('ph_noUnik').value.trim();
-const ph = document.getElementById('ph_hasil').value;
-if (!noUnik || !ph) return alert("Lengkapi No Unik Media dan Hasil pH!");
-const ts = new Date().toLocaleString('id-ID');
-await postToSheet('Cek_pH_Media', [[ts, APP_STATE.currentPIC, noUnik, ph]]);
+  const noUnik = document.getElementById('ph_noUnik').value.trim();
+  const ph = document.getElementById('ph_hasil').value;
+  if (!noUnik || !ph) return alert("Lengkapi No Unik Media dan Hasil pH!");
+
+  const mediaType = _getSelectedPhMediaName();
+  const evalRes = evaluateMediaPh(mediaType, ph);
+
+  const ts = new Date().toLocaleString('id-ID');
+  const record = {
+    ts,
+    pic: APP_STATE.currentPIC,
+    noUnik,
+    mediaType,
+    ph,
+    phSpec: evalRes.specText,
+    phStatus: evalRes.status
+  };
+
+  await postToSheet('Cek_pH_Media', [[
+    record.ts,
+    record.pic,
+    record.noUnik,
+    record.mediaType,
+    record.ph,
+    record.phSpec,
+    record.phStatus
+  ]]);
 }
 
 // 7. Inokulasi
