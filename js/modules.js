@@ -1378,10 +1378,8 @@ async function stopAndSaveInokulasi() {
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
   const mediaTag = extractMediaTagForBatch(APP_STATE.listInokulasi);
-  const rawBatchCode = generateInokulasiBatchCode(mediaTag);
-
-  // Ambil bagian depan sebelum '+', misal: INOK-20261229-113208-795-23
-  const baseBatchCode = String(rawBatchCode || '').split('+')[0];
+  const rawBatchCode = String(generateInokulasiBatchCode(mediaTag) || '').trim();
+  const withoutPlus = rawBatchCode.split('+')[0];
 
   const normalizeMediaCode = (agar) =>
     String(agar || '')
@@ -1389,9 +1387,28 @@ async function stopAndSaveInokulasi() {
       .toUpperCase()
       .replace(/[^A-Z0-9_-]+/g, '');
 
+  const batchMediaCodes = new Set(
+    APP_STATE.listInokulasi
+      .map(i => normalizeMediaCode(i.agar))
+      .filter(Boolean)
+  );
+
+  // Buang suffix '-MEDIA' paling akhir hanya jika cocok dengan media batch atau mediaTag
+  const mediaTagNorm = normalizeMediaCode(mediaTag);
+  const lastDashMatch = withoutPlus.match(/^(.*?)-([A-Z0-9_-]+)$/i);
+  let baseBatchCode = withoutPlus;
+
+  if (lastDashMatch) {
+    const [, prefix, tail] = lastDashMatch;
+    const tailNorm = normalizeMediaCode(tail);
+    if (batchMediaCodes.has(tailNorm) || (mediaTagNorm && tailNorm === mediaTagNorm)) {
+      baseBatchCode = prefix;
+    }
+  }
+
   const rows = APP_STATE.listInokulasi.map(i => {
     const mediaCode = normalizeMediaCode(i.agar) || 'MEDIA';
-    const kodeUnikRow = `${baseBatchCode}+${mediaCode}`;
+    const kodeUnikRow = `${baseBatchCode}-${mediaCode}`; // ganti ke `${baseBatchCode}+${mediaCode}` jika ingin pakai '+'
 
     return [
       ts,
@@ -1415,7 +1432,6 @@ async function stopAndSaveInokulasi() {
       APP_STATE.inokulasiBatches = [];
     }
 
-    // Simpan 1 entri per kode unik media (atau 1 ringkasan yang memuat daftar kodenya)
     kodeUnikList.forEach((kodeUnik) => {
       APP_STATE.inokulasiBatches.unshift({
         kodeUnik,
