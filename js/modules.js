@@ -607,30 +607,81 @@ window.addEventListener('DOMContentLoaded', () => {
 
     matEl.setAttribute('maxlength', '64');
 
-    const normalizeMatInput = () => {
-      const raw = matEl.value.replace(/[\r\n]/g, ' ').trim();
-      if (!raw) {
-        matEl.value = '';
-        return;
-      }
+    let isNormalizing = false;
+    let lockedToken = '';
 
-      const hasSeparator = /\s/.test(raw);
-      const alphaNumLen = raw.split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, '').length;
-      if (hasSeparator || alphaNumLen > 12) {
-        matEl.value = extractSampleCode10or12(raw);
+    const clampOnCommit = () => {
+      isNormalizing = true;
+      try {
+        const raw = String(matEl.value || '').replace(/[\r\n]+/g, ' ').trim();
+        const finalVal = raw ? extractSampleCode10or12(raw) : '';
+        matEl.value = finalVal;
+        lockedToken = finalVal;
+      } finally {
+        isNormalizing = false;
       }
     };
 
-    const clampOnCommit = () => {
-      const raw = matEl.value.replace(/[\r\n]/g, ' ').trim();
-      if (raw) matEl.value = extractSampleCode10or12(raw);
+    const syncHidInput = () => {
+      if (isNormalizing) return;
+      isNormalizing = true;
+      try {
+        const cleaned = String(matEl.value || '').replace(/[\r\n]+/g, ' ').replace(/^\s+/, '');
+        if (!cleaned) {
+          lockedToken = '';
+          matEl.value = '';
+          return;
+        }
+        if (/\s/.test(cleaned)) {
+          const extracted = extractSampleCode10or12(cleaned.split(/\s+/)[0]);
+          lockedToken = extracted;
+          if (matEl.value !== extracted) matEl.value = extracted;
+        }
+      } finally {
+        isNormalizing = false;
+      }
     };
 
     if (matEl.dataset.hidClampBound !== '1') {
       matEl.dataset.hidClampBound = '1';
-      matEl.addEventListener('input', normalizeMatInput);
-      matEl.addEventListener('paste', () => setTimeout(clampOnCommit, 0));
+
+      matEl.addEventListener('beforeinput', (e) => {
+        if (isNormalizing) return;
+        if (lockedToken && (e.inputType === 'insertText' || e.inputType === 'insertCompositionText')) {
+          if (String(matEl.value || '').trim().length > 0 && e.data && !/[\r\n]/.test(e.data)) {
+            e.preventDefault();
+          }
+        }
+      });
+
+      matEl.addEventListener('input', () => {
+        if (/[\r\n]/.test(matEl.value)) {
+          clampOnCommit();
+          return;
+        }
+        if (!String(matEl.value || '').trim()) {
+          lockedToken = '';
+        }
+        syncHidInput();
+      });
+
+      matEl.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+        isNormalizing = true;
+        try {
+          const finalVal = extractSampleCode10or12(text);
+          matEl.value = finalVal;
+          lockedToken = finalVal;
+        } finally {
+          isNormalizing = false;
+        }
+      });
+
       matEl.addEventListener('blur', clampOnCommit);
+      matEl.addEventListener('focus', () => {
+        if (!String(matEl.value || '').trim()) lockedToken = '';
+      });
     }
 
     const focusBerat = () => {
@@ -667,7 +718,6 @@ window.addEventListener('DOMContentLoaded', () => {
   renderAllTimers();
   setInterval(renderAllTimers, 1000);
 });
-
 // Helper Umum
 function formatDuration(ms) {
 const sec = Math.max(0, Math.floor(ms / 1000));
