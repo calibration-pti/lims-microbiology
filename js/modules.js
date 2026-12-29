@@ -454,8 +454,8 @@ function renderInokulasiTable() {
 
   const list = APP_STATE.listInokulasi || [];
   tbody.innerHTML = list.map((row, idx) => {
-    const durasiText = row.startTime
-      ? (typeof formatDuration === 'function' ? formatDuration(Date.now() - row.startTime) : '-')
+    const durasiText = row.startTime && typeof formatDuration === 'function'
+      ? formatDuration(Date.now() - row.startTime)
       : (row.durasi || '-');
 
     return `
@@ -487,35 +487,27 @@ function addInokulasi() {
     return;
   }
 
+  const noUnik = (document.getElementById('inok_noUnik')?.value || '').trim() || '-';
   const pengenceran = document.getElementById('inok_pengenceran')?.value || '10^5';
 
-  const entries = [];
+  const agars = [];
   for (let i = 1; i <= 5; i++) {
-    const agar = (document.getElementById(`inok_agar_${i}`)?.value || '').trim();
-    if (!agar) continue;
-    const noUnik = (document.getElementById(`inok_noUnik_${i}`)?.value || '').trim() || `MEDIA-${i}`;
-    entries.push({ noUnik, agar });
+    const val = (document.getElementById(`inok_agar_${i}`)?.value || '').trim();
+    if (val) agars.push(val);
   }
 
-  if (entries.length === 0) {
-    alert('Isi minimal 1 Media Agar (slot 1 s/d 5).');
+  if (agars.length === 0) {
+    alert('Isi minimal 1 Media Agar (1 s/d 5).');
     document.getElementById('inok_agar_1')?.focus();
     return;
   }
 
   const startTime = Date.now();
-  entries.forEach((item) => {
-    APP_STATE.listInokulasi.push({
-      komposit,
-      noUnik: item.noUnik,
-      pengenceran,
-      agar: item.agar,
-      startTime
-    });
+  agars.forEach((agar) => {
+    APP_STATE.listInokulasi.push({ komposit, noUnik, pengenceran, agar, startTime });
   });
 
   renderInokulasiTable();
-
   compEl.value = '';
   compEl.focus();
 }
@@ -1409,17 +1401,17 @@ komposits: kompositList
 });
 
 APP_STATE.listInokulasi = [];
-    window.inokulasiRows = APP_STATE.listInokulasi;
-    renderInokulasiTable();
+window.inokulasiRows = APP_STATE.listInokulasi;
+renderInokulasiTable();
 
-    savePersistedState();
-    renderAllTimers();
-    renderInokulasiBatchDropdown();
+savePersistedState();
+renderAllTimers();
+renderInokulasiBatchDropdown();
 
-    const box = document.getElementById('inok_uniqueResultBox');
-    const codeText = document.getElementById('inok_uniqueCodeText');
-    if (codeText) codeText.innerText = kodeUnikBatch;
-    if (box) box.classList.remove('hidden');
+const box = document.getElementById('inok_uniqueResultBox');
+const codeText = document.getElementById('inok_uniqueCodeText');
+if (codeText) codeText.innerText = kodeUnikBatch;
+if (box) box.classList.remove('hidden');
   }
 }
 
