@@ -578,45 +578,65 @@ alert(`Kode komposit dari ${kodeUnik} sudah ada di tabel Inkubasi.`);
 }
 
 // Inisialisasi 5 baris sampel komposit & sinkronisasi timer saat load/refresh
+// Inisialisasi 5 baris sampel komposit & sinkronisasi timer saat load/refresh
 window.addEventListener('DOMContentLoaded', () => {
-const container = document.getElementById('ks_samplesContainer');
-if (container && container.children.length === 0) {
-for (let i = 1; i <= 5; i++) {
-container.innerHTML += `
-      <div class="p-3 border rounded-lg bg-slate-50 grid grid-cols-1 md:grid-cols-2 gap-2">
-        <div>
-          <label class="text-xs font-semibold text-amber-10">Sampel ${i} (No Material)</label>
-           <div class="flex gap-1 mt-1">
-             <input type="text" id="ks_mat_${i}" name="x_ks_mat_${i}_310" placeholder="Scan atau ketik no material..." class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white" />
-           </div>
-        </div>
-        <div>
-           <label class="text-xs font-semibold text-amber-10">Hasil Timbang ${i} (ESP32)</label>
-           <div class="flex gap-1 mt-1">
-             <input type="number" step="0.01" id="ks_berat_${i}" name="x_ks_wt_${i}_320" placeholder="0.00" class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white font-semibold" />
-           </div>
-        </div>
-      </div>`;
-}
-}
+  const container = document.getElementById('ks_samplesContainer');
+  if (container && container.children.length === 0) {
+    for (let i = 1; i <= 5; i++) {
+      container.innerHTML += `
+        <div class="p-3 border rounded-lg bg-slate-50 grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-amber-10">Sampel ${i} (No Material)</label>
+            <div class="flex gap-1 mt-1">
+              <input type="text" id="ks_mat_${i}" name="x_ks_mat_${i}_310" maxlength="10" placeholder="Scan atau ketik no material..." class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-amber-10">Hasil Timbang ${i} (ESP32)</label>
+            <div class="flex gap-1 mt-1">
+              <input type="number" step="0.01" id="ks_berat_${i}" name="x_ks_wt_${i}_320" placeholder="0.00" class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white font-semibold" />
+            </div>
+          </div>
+        </div>`;
+    }
+  }
 
-// Pasang pembatas 10 karakter + Enter HID untuk semua input sampel
+  // Pasang pembatas 10 karakter + Enter HID untuk semua input sampel
   for (let i = 1; i <= 5; i++) {
+    const matEl = document.getElementById(`ks_mat_${i}`);
+    if (!matEl) continue;
+
+    matEl.setAttribute('maxlength', '10');
+
     if (typeof bindHidCompositeEnter === 'function') {
       bindHidCompositeEnter(`ks_mat_${i}`, () => {
+        document.getElementById(`ks_berat_${i}`)?.focus();
+      });
+    } else if (matEl.dataset.hidFallbackBound !== '1') {
+      matEl.dataset.hidFallbackBound = '1';
+      const clamp = () => {
+        const cleaned = matEl.value.replace(/[\r\n]/g, '');
+        if (cleaned.length > 10) matEl.value = cleaned.slice(0, 10);
+      };
+      matEl.addEventListener('input', clamp);
+      matEl.addEventListener('paste', () => setTimeout(clamp, 0));
+      matEl.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        clamp();
         document.getElementById(`ks_berat_${i}`)?.focus();
       });
     }
   }
 
-if (typeof applyAntiAutofillAttributes === 'function') {
-applyAntiAutofillAttributes();
-}
+  if (typeof applyAntiAutofillAttributes === 'function') {
+    applyAntiAutofillAttributes();
+  }
 
-_restoreSterilUnitsFromState();
-renderInokulasiBatchDropdown();
-renderAllTimers();
-setInterval(renderAllTimers, 1000);
+  _restoreSterilUnitsFromState();
+  renderInokulasiBatchDropdown();
+  renderAllTimers();
+  setInterval(renderAllTimers, 1000);
 });
 
 // Helper Umum
