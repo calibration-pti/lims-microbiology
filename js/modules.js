@@ -206,6 +206,29 @@ function syncSterilAlatButtons() {
   if (ovAdd) ovAdd.disabled = !!ovSess.isRunning;
 }
 
+function renderSterilAlatBatchInfo() {
+  const acCode = String(document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
+  const ovCode = String(document.getElementById('ov_kode')?.value || 'OV001').trim().toUpperCase();
+
+  const acSess = typeof _saSess === 'function' ? _saSess(acCode) : null;
+  const ovSess = typeof _ovSess === 'function' ? _ovSess(ovCode) : null;
+
+  const acInfoEl = document.getElementById('sa_lastBatchInfo');
+  if (acInfoEl) {
+    const info = acSess?.lastBatch || APP_STATE?.lastAutoclaveBatch;
+    acInfoEl.textContent = info
+      ? `Batch terakhir (${acCode}): ${info.kodeBatch} (${info.timestamp})`
+      : '';
+  }
+
+  const ovInfoEl = document.getElementById('ov_lastBatchInfo');
+  if (ovInfoEl) {
+    const info = ovSess?.lastBatch || APP_STATE?.lastOvenBatch;
+    ovInfoEl.textContent = info
+      ? `Batch terakhir (${ovCode}): ${info.kodeBatch} (${info.timestamp})`
+      : '';
+  }
+}
 // Helper Kode Unik Batch Inokulasi & Inkubasi
 function extractMediaTagForBatch(listInokulasi) {
 if (!Array.isArray(listInokulasi) || listInokulasi.length === 0) return 'MEDIA';
