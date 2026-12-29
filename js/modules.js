@@ -1378,19 +1378,34 @@ async function stopAndSaveInokulasi() {
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
   const mediaTag = extractMediaTagForBatch(APP_STATE.listInokulasi);
-  const kodeUnikBatch = generateInokulasiBatchCode(mediaTag);
+  const rawBatchCode = generateInokulasiBatchCode(mediaTag);
 
-  const rows = APP_STATE.listInokulasi.map(i => [
-    ts,
-    APP_STATE.currentPIC,
-    i.noUnik,
-    i.pengenceran,
-    i.agar,
-    i.komposit,
-    formatDuration(now - i.startTime),
-    kodeUnikBatch
-  ]);
+  // Ambil bagian depan sebelum '+', misal: INOK-20261229-113208-795-23
+  const baseBatchCode = String(rawBatchCode || '').split('+')[0];
 
+  const normalizeMediaCode = (agar) =>
+    String(agar || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]+/g, '');
+
+  const rows = APP_STATE.listInokulasi.map(i => {
+    const mediaCode = normalizeMediaCode(i.agar) || 'MEDIA';
+    const kodeUnikRow = `${baseBatchCode}+${mediaCode}`;
+
+    return [
+      ts,
+      APP_STATE.currentPIC,
+      i.noUnik,
+      i.pengenceran,
+      i.agar,
+      i.komposit,
+      formatDuration(now - i.startTime),
+      kodeUnikRow
+    ];
+  });
+
+  const kodeUnikList = [...new Set(rows.map(r => r[7]))];
   const kompositList = [
     ...new Set(APP_STATE.listInokulasi.map(i => String(i.komposit || '').trim()).filter(Boolean))
   ];
@@ -1399,11 +1414,16 @@ async function stopAndSaveInokulasi() {
     if (!Array.isArray(APP_STATE.inokulasiBatches)) {
       APP_STATE.inokulasiBatches = [];
     }
-    APP_STATE.inokulasiBatches.unshift({
-      kodeUnik: kodeUnikBatch,
-      timestamp: ts,
-      pic: APP_STATE.currentPIC || '',
-      komposits: kompositList
+
+    // Simpan 1 entri per kode unik media (atau 1 ringkasan yang memuat daftar kodenya)
+    kodeUnikList.forEach((kodeUnik) => {
+      APP_STATE.inokulasiBatches.unshift({
+        kodeUnik,
+        baseKodeUnik: baseBatchCode,
+        timestamp: ts,
+        pic: APP_STATE.currentPIC || '',
+        komposits: kompositList
+      });
     });
 
     APP_STATE.listInokulasi = [];
@@ -1416,7 +1436,7 @@ async function stopAndSaveInokulasi() {
 
     const box = document.getElementById('inok_uniqueResultBox');
     const codeText = document.getElementById('inok_uniqueCodeText');
-    if (codeText) codeText.innerText = kodeUnikBatch;
+    if (codeText) codeText.innerText = kodeUnikList.join(' | ');
     if (box) box.classList.remove('hidden');
   }
 }
