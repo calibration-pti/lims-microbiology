@@ -292,7 +292,7 @@ function syncCekPhSpecUI() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  ['ph_media_type', 'ph_media_custom', 'ph_media', 'ph_value'].forEach(id => {
+  ['ph_media_type', 'ph_media_custom', 'ph_media', 'ph_hasil'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('change', syncCekPhSpecUI);
