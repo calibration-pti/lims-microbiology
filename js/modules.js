@@ -436,8 +436,9 @@ if (item && item.batchCode) completed.add(String(item.batchCode).trim());
 return completed;
 }
 
-// 5 media agar
-window.inokulasiRows = window.inokulasiRows || [];
+// 5 media agar (sinkron ke APP_STATE.listInokulasi)
+APP_STATE.listInokulasi = APP_STATE.listInokulasi || [];
+window.inokulasiRows = APP_STATE.listInokulasi;
 
 function escapeHtmlInok(val) {
   return String(val ?? '')
@@ -451,29 +452,36 @@ function renderInokulasiTable() {
   const tbody = document.getElementById('inok_tableBody');
   if (!tbody) return;
 
-  tbody.innerHTML = window.inokulasiRows.map((row, idx) => `
-    <tr>
-      <td class="p-2 border font-semibold">${escapeHtmlInok(row.kodeKomposit)}</td>
-      <td class="p-2 border">${escapeHtmlInok(row.noUnikMedia)}</td>
-      <td class="p-2 border">${escapeHtmlInok(row.pengenceran)}</td>
-      <td class="p-2 border">${escapeHtmlInok(row.mediaAgar)}</td>
-      <td class="p-2 border">${escapeHtmlInok(row.durasi || '-')}</td>
-      <td class="p-2 border text-center">
-        <button type="button" onclick="hapusBarisInokulasi(${idx})" class="text-red-600 text-xs font-bold">Hapus</button>
-      </td>
-    </tr>
-  `).join('');
+  const list = APP_STATE.listInokulasi || [];
+  tbody.innerHTML = list.map((row, idx) => {
+    const durasiText = row.startTime
+      ? (typeof formatDuration === 'function' ? formatDuration(Date.now() - row.startTime) : '-')
+      : (row.durasi || '-');
+
+    return `
+      <tr>
+        <td class="p-2 border font-semibold">${escapeHtmlInok(row.komposit)}</td>
+        <td class="p-2 border">${escapeHtmlInok(row.noUnik)}</td>
+        <td class="p-2 border">${escapeHtmlInok(row.pengenceran)}</td>
+        <td class="p-2 border">${escapeHtmlInok(row.agar)}</td>
+        <td class="p-2 border">${escapeHtmlInok(durasiText)}</td>
+        <td class="p-2 border text-center">
+          <button type="button" onclick="hapusBarisInokulasi(${idx})" class="text-red-600 text-xs font-bold">Hapus</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
 
 function hapusBarisInokulasi(idx) {
-  window.inokulasiRows.splice(idx, 1);
+  APP_STATE.listInokulasi.splice(idx, 1);
   renderInokulasiTable();
 }
 
 function addInokulasi() {
   const compEl = document.getElementById('inok_komposit');
-  const kodeKomposit = (compEl?.value || '').trim();
-  if (!kodeKomposit) {
+  const komposit = (compEl?.value || '').trim();
+  if (!komposit) {
     alert('Isi atau scan Kode Komposit dulu.');
     compEl?.focus();
     return;
@@ -486,7 +494,7 @@ function addInokulasi() {
     const agar = (document.getElementById(`inok_agar_${i}`)?.value || '').trim();
     if (!agar) continue;
     const noUnik = (document.getElementById(`inok_noUnik_${i}`)?.value || '').trim() || `MEDIA-${i}`;
-    entries.push({ noUnikMedia: noUnik, mediaAgar: agar });
+    entries.push({ noUnik, agar });
   }
 
   if (entries.length === 0) {
@@ -495,13 +503,14 @@ function addInokulasi() {
     return;
   }
 
+  const startTime = Date.now();
   entries.forEach((item) => {
-    window.inokulasiRows.push({
-      kodeKomposit,
-      noUnikMedia: item.noUnikMedia,
+    APP_STATE.listInokulasi.push({
+      komposit,
+      noUnik: item.noUnik,
       pengenceran,
-      mediaAgar: item.mediaAgar,
-      durasi: '-'
+      agar: item.agar,
+      startTime
     });
   });
 
@@ -1400,15 +1409,18 @@ komposits: kompositList
 });
 
 APP_STATE.listInokulasi = [];
-savePersistedState();
-renderAllTimers();
-renderInokulasiBatchDropdown();
+    window.inokulasiRows = APP_STATE.listInokulasi;
+    renderInokulasiTable();
 
-const box = document.getElementById('inok_uniqueResultBox');
-const codeText = document.getElementById('inok_uniqueCodeText');
-if (codeText) codeText.innerText = kodeUnikBatch;
-if (box) box.classList.remove('hidden');
-}
+    savePersistedState();
+    renderAllTimers();
+    renderInokulasiBatchDropdown();
+
+    const box = document.getElementById('inok_uniqueResultBox');
+    const codeText = document.getElementById('inok_uniqueCodeText');
+    if (codeText) codeText.innerText = kodeUnikBatch;
+    if (box) box.classList.remove('hidden');
+  }
 }
 
 // 8. Inkubasi
