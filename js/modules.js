@@ -131,9 +131,24 @@ function _syncActiveSterilLists() {
 }
 
 function _restoreSterilUnitsFromState() {
-  if (!window.APP_STATE) return;
+  const state = typeof APP_STATE !== 'undefined' ? APP_STATE : window.APP_STATE;
+  if (!state) return;
 
-  const listSA = Array.isArray(APP_STATE.listSterilisasiAlat) ? APP_STATE.listSterilisasiAlat : [];
+  if (!state._saUnits || typeof state._saUnits !== 'object') {
+    state._saUnits = {
+      AC001: { draft: [], active: [], isRunning: false, lastBatch: null },
+      AC002: { draft: [], active: [], isRunning: false, lastBatch: null },
+      AC003: { draft: [], active: [], isRunning: false, lastBatch: null }
+    };
+  }
+  if (!state._ovUnits || typeof state._ovUnits !== 'object') {
+    state._ovUnits = {
+      OV001: { draft: [], active: [], isRunning: false, lastBatch: null },
+      OV002: { draft: [], active: [], isRunning: false, lastBatch: null }
+    };
+  }
+
+  const listSA = Array.isArray(state.listSterilisasiAlat) ? state.listSterilisasiAlat : [];
   if (listSA.length > 0) {
     const groupedSA = {};
     listSA.forEach(it => {
@@ -150,7 +165,8 @@ function _restoreSterilUnitsFromState() {
       }
     });
   }
-  const listOV = Array.isArray(APP_STATE.listSterilisasiOven) ? APP_STATE.listSterilisasiOven : [];
+
+  const listOV = Array.isArray(state.listSterilisasiOven) ? state.listSterilisasiOven : [];
   if (listOV.length > 0) {
     const groupedOV = {};
     listOV.forEach(it => {
