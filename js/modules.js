@@ -608,32 +608,35 @@ window.addEventListener('DOMContentLoaded', () => {
 
     matEl.setAttribute('maxlength', '10');
 
-    const focusNext = () => {
-      const nextEl = i < 5
-        ? document.getElementById(`ks_mat_${i + 1}`)
-        : document.getElementById('ks_berat_1');
+    const clamp = () => {
+      const cleaned = matEl.value.replace(/[\r\n]/g, '');
+      if (cleaned.length > 10) matEl.value = cleaned.slice(0, 10);
+    };
+
+    if (matEl.dataset.hidClampBound !== '1') {
+      matEl.dataset.hidClampBound = '1';
+      matEl.addEventListener('input', clamp);
+      matEl.addEventListener('paste', () => setTimeout(clamp, 0));
+    }
+
+    const focusBerat = () => {
+      const beratEl = document.getElementById(`ks_berat_${i}`);
       requestAnimationFrame(() => {
-        nextEl?.focus();
-        nextEl?.select?.();
+        beratEl?.focus();
+        beratEl?.select?.();
       });
     };
 
     if (typeof bindHidCompositeEnter === 'function') {
-      bindHidCompositeEnter(`ks_mat_${i}`, focusNext);
+      bindHidCompositeEnter(`ks_mat_${i}`, focusBerat);
     } else if (matEl.dataset.hidFallbackBound !== '1') {
       matEl.dataset.hidFallbackBound = '1';
-      const clamp = () => {
-        const cleaned = matEl.value.replace(/[\r\n]/g, '');
-        if (cleaned.length > 10) matEl.value = cleaned.slice(0, 10);
-      };
-      matEl.addEventListener('input', clamp);
-      matEl.addEventListener('paste', () => setTimeout(clamp, 0));
       matEl.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.keyCode !== 13) return;
         e.preventDefault();
         e.stopPropagation();
         clamp();
-        focusNext();
+        focusBerat();
       }, true);
     }
   }
