@@ -1348,6 +1348,15 @@ function normalizeMediaCode(raw) {
   return val.split(/\s+/)[0].toUpperCase();
 }
 
+function formatMediaBatchDuration(ms) {
+  const safeMs = Number.isFinite(Number(ms)) && Number(ms) >= 0 ? Number(ms) : 0;
+  const totalSec = Math.floor(safeMs / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return h > 0 ? `${h}j ${m}m ${s}d` : `${m}m ${s}s`;
+}
+
 function ensureSterilMediaBatchState() {
   if (!Array.isArray(APP_STATE.listSterilisasiMedia)) {
     APP_STATE.listSterilisasiMedia = [];
@@ -1361,6 +1370,22 @@ function ensureSterilMediaBatchState() {
       suhu: '',
       tekanan: ''
     };
+  }
+}
+
+function syncSterilMediaBatchButton() {
+  const btn = document.querySelector('#page-sterilisasi-media button[onclick*="startSterilisasiMediaBatch"]');
+  const batch = window.APP_STATE?.sterilisasiMediaBatch;
+  if (!btn || !batch) return;
+
+  if (batch.running) {
+    btn.textContent = '⏳ Timer Siklus Berjalan';
+    btn.classList.remove('bg-[#2d275c]', 'hover:bg-[#3c3570]');
+    btn.classList.add('bg-emerald-700', 'cursor-default');
+  } else {
+    btn.textContent = '▶ Mulai Timer Barengan';
+    btn.classList.remove('bg-emerald-700', 'cursor-default');
+    btn.classList.add('bg-[#2d275c]', 'hover:bg-[#3c3570]');
   }
 }
 
@@ -1418,7 +1443,10 @@ function startSterilisasiMediaBatch() {
   }
 
   const batch = APP_STATE.sterilisasiMediaBatch;
-  if (batch.running) return;
+  if (batch.running) {
+    syncSterilMediaBatchButton();
+    return;
+  }
 
   const autoclave = document.getElementById('sm_autoclave')?.value?.trim() || batch.autoclave;
   const suhu = document.getElementById('sm_suhu')?.value?.trim() || batch.suhu;
@@ -1432,14 +1460,22 @@ function startSterilisasiMediaBatch() {
   batch.running = true;
 
   savePersistedState();
+  syncSterilMediaBatchButton();
   renderAllTimers();
 }
 
 function getSterilMediaBatchDurationMs(now = Date.now()) {
   ensureSterilMediaBatchState();
   const batch = APP_STATE.sterilisasiMediaBatch;
-  const activeMs = batch.running && batch.startTime ? (now - batch.startTime) : 0;
-  return (batch.elapsedBeforePause || 0) + activeMs;
+  const base = Number.isFinite(Number(batch.elapsedBeforePause)) ? Number(batch.elapsedBeforePause) : 0;
+  const start = Number(batch.startTime);
+
+  if (!batch.running || !Number.isFinite(start) || start <= 0) {
+    return Math.max(0, base);
+  }
+
+  const diff = now - start;
+  return Math.max(0, base + (Number.isFinite(diff) ? diff : 0));
 }
 
 async function stopAndSaveSterilisasiMedia() {
@@ -1454,9 +1490,7 @@ async function stopAndSaveSterilisasiMedia() {
   const pic = APP_STATE.currentPIC || '-';
   const batch = APP_STATE.sterilisasiMediaBatch;
   const totalDurationMs = getSterilMediaBatchDurationMs(now);
-  const durasiText = typeof formatDuration === 'function'
-    ? formatDuration(totalDurationMs)
-    : String(Math.round(totalDurationMs / 1000)) + 's';
+  const durasiText = formatMediaBatchDuration(totalDurationMs);
 
   // Format kolom tetap dipertahankan agar kompatibel dengan sheet Sterilisasi_Media
   const rows = list.map(i => [
@@ -1480,6 +1514,7 @@ async function stopAndSaveSterilisasiMedia() {
       tekanan: ''
     };
     savePersistedState();
+    syncSterilMediaBatchButton();
     renderAllTimers();
   }
 }
