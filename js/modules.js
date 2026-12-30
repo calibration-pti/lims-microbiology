@@ -642,24 +642,34 @@ function renderSterilUnifiedUI() {
     }).join('');
   }
 
-  const tbody = document.getElementById('sa_tableBody');
+const tbody = document.getElementById('sa_tableBody');
   if (tbody) {
-    const sess = APP_STATE._saUnified[selectedCode];
-    const rows = sess.isRunning ? sess.active : sess.draft;
-    tbody.innerHTML = rows.map((item, idx) => {
+    const allRows = [];
+
+    SA_UNIT_CODES.forEach(code => {
+      const sess = APP_STATE._saUnified[code];
+      if (!sess) return;
+      const rows = sess.isRunning ? sess.active : sess.draft;
+
+      (rows || []).forEach((item, idx) => {
+        allRows.push({ code, sess, item, idx });
+      });
+    });
+
+    tbody.innerHTML = allRows.map(({ code, sess, item, idx }) => {
       const mulaiText = sess.isRunning ? formatJamMenit(item.startTime) : 'Draft';
-      const suhuTekanan = isOvenUnit(selectedCode)
+      const suhuTekanan = isOvenUnit(code)
         ? `${item.suhu}°C`
         : `${item.suhu}°C / ${item.tekanan}`;
       const aksiCell = sess.isRunning
         ? `<span class="font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</span>`
-        : `<button type="button" onclick="removeDraftSterilUnifiedItem('${selectedCode}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
+        : `<button type="button" onclick="removeDraftSterilUnifiedItem('${code}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
 
       return `
         <tr>
           <td class="p-2 border">${item.alat}</td>
           <td class="p-2 border text-center">${item.qty}</td>
-          <td class="p-2 border text-center font-bold">${selectedCode}</td>
+          <td class="p-2 border text-center font-bold">${code}</td>
           <td class="p-2 border text-center">${suhuTekanan}</td>
           <td class="p-2 border text-center font-mono text-xs">${mulaiText}</td>
           <td class="p-2 border text-center">${aksiCell}</td>
