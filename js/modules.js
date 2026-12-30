@@ -521,45 +521,32 @@ alert('Belum ada kode unik inokulasi yang siap diinkubasi.');
 }
 
 function applyInokulasiBatchToTable(kodeUnik) {
-  ensureInkubasiBatchState();
+  ensureInkubasiMultiState();
 
   const selectEl = document.getElementById('ink_kodeUnikInokulasi');
-  if (!kodeUnik) return;
+  const cleanBatchCode = String(kodeUnik || '').trim();
+  if (!cleanBatchCode) return;
 
-  const inkBatch = APP_STATE.inkubasiBatch;
-  const kodeInk = document.getElementById('ink_kode')
+  const kodeInk = INK_CODES.includes(document.getElementById('ink_kode')?.value)
     ? document.getElementById('ink_kode').value
-    : inkBatch.kode;
-  const suhuInk = document.getElementById('ink_suhu')
-    ? document.getElementById('ink_suhu').value
-    : inkBatch.suhu;
+    : 'IN001';
 
-  if (!suhuInk) {
-    alert('Isi Suhu Inkubator terlebih dahulu sebelum memilih Kode Unik Inokulasi!');
-    if (selectEl) selectEl.value = '';
-    return;
-  }
+  const suhuInput = String(document.getElementById('ink_suhu')?.value || '').trim();
+  const timerState = APP_STATE.inkubatorTimers[kodeInk];
+  const suhuInk = suhuInput || timerState.suhu || '-';
 
   const batch = (APP_STATE.inokulasiBatches || []).find(
-    b => String(b.kodeUnik || '').trim() === String(kodeUnik).trim()
+    b => String(b.kodeUnik || '').trim() === cleanBatchCode
   );
+
   if (!batch || !Array.isArray(batch.komposits) || batch.komposits.length === 0) {
-    alert('Data komposit untuk kode unik tersebut tidak ditemukan.');
     if (selectEl) selectEl.value = '';
     return;
   }
 
-  if (!Array.isArray(APP_STATE.listInkubasi)) {
-    APP_STATE.listInkubasi = [];
+  if (suhuInput && !timerState.running) {
+    timerState.suhu = suhuInput;
   }
-
-  if (!inkBatch.running && APP_STATE.listInkubasi.length === 0) {
-    inkBatch.kode = String(kodeInk || '').trim();
-    inkBatch.suhu = String(suhuInk || '').trim();
-  }
-
-  const cleanBatchCode = String(kodeUnik).trim();
-  let addedCount = 0;
 
   batch.komposits.forEach(komp => {
     const cleanKomp = normalizeInkubasiCode(komp) || String(komp || '').trim();
@@ -568,35 +555,25 @@ function applyInokulasiBatchToTable(kodeUnik) {
     const alreadyInTable = APP_STATE.listInkubasi.some(
       row =>
         String(row.komposit || '').trim().toUpperCase() === cleanKomp.toUpperCase() &&
+        String(row.kode || '') === kodeInk &&
         String(row.batchCode || '').trim() === cleanBatchCode
     );
 
     if (!alreadyInTable) {
       APP_STATE.listInkubasi.push({
-        kode: inkBatch.kode || kodeInk,
-        suhu: inkBatch.suhu || suhuInk,
+        kode: kodeInk,
+        suhu: timerState.suhu || suhuInk,
         komposit: cleanKomp,
         batchCode: cleanBatchCode
       });
-      addedCount++;
     }
   });
 
   if (typeof savePersistedState === 'function') {
     savePersistedState();
   }
-  saveInkubasiBatchState();
-
-  renderInkubasiBatchUI();
-  if (typeof renderAllTimers === 'function') {
-    renderAllTimers();
-  }
-
-  if (addedCount > 0) {
-    alert(`${addedCount} kode komposit dari ${cleanBatchCode} berhasil dimasukkan ke tabel Inkubasi.`);
-  } else {
-    alert(`Kode komposit dari ${cleanBatchCode} sudah ada di tabel Inkubasi.`);
-  }
+  saveInkubasiMultiState();
+  renderInkubasiUI();
 }
 
 // Inisialisasi 5 baris sampel komposit & sinkronisasi timer saat load/refresh
