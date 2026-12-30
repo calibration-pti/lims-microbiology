@@ -498,59 +498,73 @@ Keluar
 
 <!-- 7. STERILISASI MEDIA -->
 <section id="page-sterilisasi-media" class="tab-hidden space-y-5 pt-2">
-<div class="subpage-card p-4 sm:p-6 shadow-sm">
-<div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-<h2 class="text-xl sm:text-2xl font-extrabold text-[#2d275c]">Sterilisasi Media</h2>
-<span class="text-sm font-bold text-[#2d275c]">PIC: <span class="subpage-pic-name">-</span></span>
-</div>
+  <div class="subpage-card p-4 sm:p-6 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <h2 class="text-xl sm:text-2xl font-extrabold text-[#2d275c]">Sterilisasi Media</h2>
+      <div class="flex items-center gap-3">
+        <span class="text-xs sm:text-sm font-extrabold bg-[#2d275c] text-[#f5d033] px-3 py-1 rounded-lg">
+          Siklus: <span id="sm_batchTimerDisplay">00:00:00</span>
+        </span>
+        <span class="text-sm font-bold text-[#2d275c]">PIC: <span class="subpage-pic-name">-</span></span>
+      </div>
+    </div>
 
-<div class="subpage-form-panel p-4 sm:p-5 space-y-4 mb-5">
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-3 border-b border-white/20">
-<div>
-<label class="block text-xs font-bold mb-1">Kode Autoclave</label>
-<select id="sm_autoclave" name="x_sm_ac_601" class="w-full px-3 py-2 font-bold">
-<option value="AC001">AC001</option><option value="AC002">AC002</option>
-</select>
-</div>
-<div>
-<label class="block text-xs font-bold mb-1">Suhu (°C)</label>
-<input type="number" id="sm_suhu" name="x_sm_temp_602" placeholder="121" class="w-full px-3 py-2" />
-</div>
-<div>
-<label class="block text-xs font-bold mb-1">Tekanan</label>
-<input type="number" step="0.1" id="sm_tekanan" name="x_sm_press_603" placeholder="1.5" class="w-full px-3 py-2" />
-</div>
-</div>
+    <div class="subpage-form-panel p-4 sm:p-5 space-y-4 mb-5">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-3 border-b border-white/20">
+        <div>
+          <label class="block text-xs font-bold mb-1">Kode Autoclave</label>
+          <select id="sm_autoclave" name="x_sm_ac_601" class="w-full px-3 py-2 font-bold">
+            <option value="AC001">AC001</option>
+            <option value="AC002">AC002</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Suhu (°C)</label>
+          <input type="number" id="sm_suhu" name="x_sm_temp_602" placeholder="121" class="w-full px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Tekanan</label>
+          <input type="number" step="0.1" id="sm_tekanan" name="x_sm_press_603" placeholder="1.5" class="w-full px-3 py-2" />
+        </div>
+      </div>
 
-<div>
-<label class="block text-xs font-bold mb-1">No Unik Media</label>
-<div class="flex gap-2">
-<input type="text" id="sm_noUnik" name="x_sm_uid_604" placeholder="Scan No Unik Media..." class="flex-1 px-3 py-2" />
-<button type="button" onclick="openScanner('sm_noUnik', addSterilisasiMedia)" class="btn-theme-yellow px-3 py-2 text-xs sm:text-sm shrink-0">📷 Scan</button>
-</div>
-</div>
+      <div>
+        <label class="block text-xs font-bold mb-1">No Unik Media</label>
+        <div class="flex gap-2">
+          <input type="text" id="sm_noUnik" name="x_sm_uid_604" placeholder="Scan No Unik Media..." class="flex-1 px-3 py-2" />
+          <button type="button" onclick="openScanner('sm_noUnik', addSterilisasiMedia)" class="btn-theme-yellow px-3 py-2 text-xs sm:text-sm shrink-0">📷 Scan</button>
+        </div>
+      </div>
 
-<button type="button" onclick="addSterilisasiMedia()" class="btn-theme-yellow w-full py-2.5 text-sm sm:text-base">+ Sterilisasi</button>
-</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button type="button" onclick="addSterilisasiMedia()" class="btn-theme-yellow w-full py-2.5 text-sm sm:text-base">+ Masuk Batch Media</button>
+        <button type="button" onclick="startSterilisasiMediaBatch()" class="bg-[#2d275c] hover:bg-[#3c3570] text-white font-bold w-full py-2.5 rounded-xl text-sm sm:text-base">▶ Mulai Timer Barengan</button>
+      </div>
+    </div>
 
-<div class="overflow-x-auto bg-white rounded-xl p-2 mb-4">
-<table class="w-full text-xs sm:text-sm border-collapse">
-<thead class="bg-slate-100 text-[#2d275c]">
-<tr><th class="p-2 border">No Unik Media</th><th class="p-2 border">Autoclave</th><th class="p-2 border">Suhu / Tekanan</th><th class="p-2 border">Durasi</th></tr>
-</thead>
-<tbody id="sm_tableBody"></tbody>
-</table>
-</div>
+    <div class="overflow-x-auto bg-white rounded-xl p-2 mb-4">
+      <table class="w-full text-xs sm:text-sm border-collapse">
+        <thead class="bg-slate-100 text-[#2d275c]">
+          <tr>
+            <th class="p-2 border">No Unik Media</th>
+            <th class="p-2 border">Autoclave</th>
+            <th class="p-2 border">Suhu / Tekanan</th>
+            <th class="p-2 border">Durasi</th>
+          </tr>
+        </thead>
+        <tbody id="sm_tableBody"></tbody>
+      </table>
+    </div>
 
-<div class="flex justify-center">
-<button type="button" onclick="stopAndSaveSterilisasiMedia()" class="btn-theme-green px-6 py-2.5 text-sm sm:text-base">Stop Durasi & Simpan Rekaman</button>
-</div>
-</div>
+    <div class="flex justify-center">
+      <button type="button" onclick="stopAndSaveSterilisasiMedia()" class="btn-theme-green px-6 py-2.5 text-sm sm:text-base">Stop Durasi &amp; Simpan Rekaman</button>
+    </div>
+  </div>
 
-<div class="subpage-footer px-5 py-3.5 flex justify-between items-center">
-<button type="button" onclick="showPage('menu')" class="bg-white/15 hover:bg-white/25 text-white font-bold text-sm px-4 py-1.5 rounded-xl">← Menu</button>
-<button type="button" onclick="logout()" class="bg-[#e52e2e] hover:bg-red-600 text-white font-bold text-sm px-5 py-1.5 rounded-xl">Keluar</button>
-</div>
+  <div class="subpage-footer px-5 py-3.5 flex justify-between items-center">
+    <button type="button" onclick="showPage('menu')" class="bg-white/15 hover:bg-white/25 text-white font-bold text-sm px-4 py-1.5 rounded-xl">← Menu</button>
+    <button type="button" onclick="logout()" class="bg-[#e52e2e] hover:bg-red-600 text-white font-bold text-sm px-5 py-1.5 rounded-xl">Keluar</button>
+  </div>
 </section>
 
 <!-- 8. CEK PH MEDIA -->
