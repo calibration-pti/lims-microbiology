@@ -1,723 +1,6 @@
-// Sterilisasi alat kode batch
-function sanitizeCodePart(val, fallback = 'ITEM') {
-const cleaned = String(val || '')
-.trim()
-.replace(/[^a-zA-Z0-9]/g, '')
-.toUpperCase();
-return cleaned || fallback;
-}
- 
-function buildUniqueToolBatchCode(prefix, alatName, unitCode, indexOffset = 0) {
-const now = new Date();
-const pad = n => String(n).padStart(2, '0');
-const ymd = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
-const hms = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-const rand = Math.floor(100 + Math.random() * 900) + (indexOffset % 10);
-const alatTag = sanitizeCodePart(alatName, 'ALAT');
-const unitTag = sanitizeCodePart(unitCode, prefix);
-return `${prefix}-${ymd}-${hms}-${rand}-${alatTag}-${unitTag}`;
-}
-
-function buildRowsGroupedByTool(listItems, mode, nowMs, timestampStr, picName) {
-const batchMap = new Map();
-const generatedCodes = [];
-
-listItems.forEach((item, idx) => {
-const toolKey = String(item.alat || '').trim().toLowerCase() || `alat_${idx}`;
-if (!batchMap.has(toolKey)) {
-const unitVal = mode === 'oven' ? item.oven : item.autoclave;
-const code = buildUniqueToolBatchCode(
-mode === 'oven' ? 'OV' : 'AC',
-item.alat,
-unitVal,
-batchMap.size
-);
-batchMap.set(toolKey, {
-alat: item.alat || '-',
-kodeUnik: code
-});
-generatedCodes.push(`${item.alat || '-'}: ${code}`);
-}
-});
-
-const rows = listItems.map((item, idx) => {
-const toolKey = String(item.alat || '').trim().toLowerCase() || `alat_${idx}`;
-const kodeUnikAlat = batchMap.get(toolKey).kodeUnik;
-const durasi = formatDuration(nowMs - item.startTime);
-
-if (mode === 'oven') {
-return [
-timestampStr,
-picName,
-item.oven,
-item.suhu,
-"-",
-item.alat,
-item.qty,
-durasi,
-kodeUnikAlat
-];
-}
-
-return [
-timestampStr,
-picName,
-item.autoclave,
-item.suhu,
-item.tekanan,
-item.alat,
-item.qty,
-durasi,
-kodeUnikAlat
-];
-});
-
-return { rows, generatedCodes };
-}
-// Cek
-function _saPersist() {
-if (typeof savePersistedState === 'function') savePersistedState();
-}
-
-function _saMap() {
-  if (!APP_STATE._saUnits || typeof APP_STATE._saUnits !== 'object') {
-    APP_STATE._saUnits = {
-      AC001: { draft: [], active: [], isRunning: false, lastBatch: null },
-      AC002: { draft: [], active: [], isRunning: false, lastBatch: null },
-      AC003: { draft: [], active: [], isRunning: false, lastBatch: null }
-    };
-  }
-  return APP_STATE._saUnits;
-}
-
-function _ovMap() {
-  if (!APP_STATE._ovUnits || typeof APP_STATE._ovUnits !== 'object') {
-    APP_STATE._ovUnits = {
-      OV001: { draft: [], active: [], isRunning: false, lastBatch: null },
-      OV002: { draft: [], active: [], isRunning: false, lastBatch: null }
-    };
-  }
-  return APP_STATE._ovUnits;
-}
-
-function _saSess(code) {
-  const k = String(code || 'AC001').trim().toUpperCase();
-  const map = _saMap();
-  if (!map[k]) map[k] = { draft: [], active: [], isRunning: false, lastBatch: null };
-  return map[k];
-}
-
-function _ovSess(code) {
-  const k = String(code || 'OV001').trim().toUpperCase();
-  const map = _ovMap();
-  if (!map[k]) map[k] = { draft: [], active: [], isRunning: false, lastBatch: null };
-  return map[k];
-}
-
-function _syncActiveSterilLists() {
-  const acMap = _saMap();
-  APP_STATE.listSterilisasiAlat = Object.entries(acMap).flatMap(([code, s]) => {
-    if (!s || !s.isRunning || !Array.isArray(s.active)) return [];
-    const unit = String(code || 'AC001').trim().toUpperCase();
-    return s.active.map(it => ({ ...it, autoclave: it.autoclave || unit }));
-  });
-
-  const ovMap = _ovMap();
-  APP_STATE.listSterilisasiOven = Object.entries(ovMap).flatMap(([code, s]) => {
-    if (!s || !s.isRunning || !Array.isArray(s.active)) return [];
-    const unit = String(code || 'OV001').trim().toUpperCase();
-    return s.active.map(it => ({ ...it, oven: it.oven || unit }));
-  });
-}
-
-function _restoreSterilUnitsFromState() {
-  const state = typeof APP_STATE !== 'undefined' ? APP_STATE : window.APP_STATE;
-  if (!state) return;
-
-  if (!state._saUnits || typeof state._saUnits !== 'object') {
-    state._saUnits = {
-      AC001: { draft: [], active: [], isRunning: false, lastBatch: null },
-      AC002: { draft: [], active: [], isRunning: false, lastBatch: null },
-      AC003: { draft: [], active: [], isRunning: false, lastBatch: null }
-    };
-  }
-  if (!state._ovUnits || typeof state._ovUnits !== 'object') {
-    state._ovUnits = {
-      OV001: { draft: [], active: [], isRunning: false, lastBatch: null },
-      OV002: { draft: [], active: [], isRunning: false, lastBatch: null }
-    };
-  }
-
-  const listSA = Array.isArray(state.listSterilisasiAlat) ? state.listSterilisasiAlat : [];
-  if (listSA.length > 0) {
-    const groupedSA = {};
-    listSA.forEach(it => {
-      if (!it) return;
-      const code = String(it.autoclave || 'AC001').trim().toUpperCase();
-      if (!groupedSA[code]) groupedSA[code] = [];
-      groupedSA[code].push({ ...it, autoclave: code });
-    });
-    Object.entries(groupedSA).forEach(([code, items]) => {
-      const s = _saSess(code);
-      if (!s.isRunning || !Array.isArray(s.active) || s.active.length === 0) {
-        s.active = items;
-        s.isRunning = true;
-      }
-    });
-  }
-
-  const listOV = Array.isArray(state.listSterilisasiOven) ? state.listSterilisasiOven : [];
-  if (listOV.length > 0) {
-    const groupedOV = {};
-    listOV.forEach(it => {
-      if (!it) return;
-      const code = String(it.oven || 'OV001').trim().toUpperCase();
-      if (!groupedOV[code]) groupedOV[code] = [];
-      groupedOV[code].push({ ...it, oven: code });
-    });
-    Object.entries(groupedOV).forEach(([code, items]) => {
-      const s = _ovSess(code);
-      if (!s.isRunning || !Array.isArray(s.active) || s.active.length === 0) {
-        s.active = items;
-        s.isRunning = true;
-      }
-    });
-  }
-
-  _syncActiveSterilLists();
-}
-
-function removeDraftSterilItem(mode, code, idx) {
-const sess = mode === 'oven' ? _ovSess(code) : _saSess(code);
-if (sess.isRunning) return;
-sess.draft.splice(idx, 1);
-_saPersist();
-renderAllTimers();
-}
-
-//Fungsi 10 karakter
-function bindCompositeScannerInput(inputId = 'scan_komposit', maxLen = 10) {
-  const el = document.getElementById(inputId);
-  if (!el || el.dataset.hidBound === '1') return;
-  el.dataset.hidBound = '1';
-
-  let scanTimer = null;
-
-  el.addEventListener('input', () => {
-    // Bersihkan spasi/newline bawaan scanner HID
-    let val = el.value.replace(/[\r\n]/g, '').trim();
-
-    if (val.length > maxLen) {
-      val = val.slice(0, maxLen); // potong ke 10 karakter
-      el.value = val;
-    }
-
-    // Opsional: tunggu jeda singkat (misal 80ms) setelah burst ketikan HID selesai
-    clearTimeout(scanTimer);
-    scanTimer = setTimeout(() => {
-      if (val.length === maxLen && typeof handleCompositeScan === 'function') {
-        handleCompositeScan(val);
-      }
-    }, 80);
-  });
-}
-
-//Helper toleransi pH media
-const MEDIA_PH_SPECS = {
-  TSA:        { min: 7.1, max: 7.5, label: '7,1 - 7,5' },
-  SDA:        { min: 5.4, max: 5.8, label: '5,4 - 5,8' },
-  CA:         { min: 7.0, max: 7.4, label: '7,0 - 7,4' },
-  MSA:        { min: 7.2, max: 7.6, label: '7,2 - 7,6' },
-  MCA:        { min: 6.9, max: 7.3, label: '6,9 - 7,3' },
-  SCDLP20:    { min: 7.1, max: 7.5, label: '7,1 - 7,5' },
-  'EUGON LT': { min: 6.8, max: 7.2, label: '6,8 - 7,2' }
-};
-
-function _normalizeMediaKey(name) {
-  return String(name || '').trim().toUpperCase().replace(/\s+/g, ' ');
-}
-
-function getMediaPhSpec(name) {
-  const key = _normalizeMediaKey(name);
-  if (!key || key === 'OTHER') return null;
-  if (MEDIA_PH_SPECS[key]) return { key, ...MEDIA_PH_SPECS[key] };
-
-  const foundKey = Object.keys(MEDIA_PH_SPECS).find(k => key.includes(k));
-  return foundKey ? { key: foundKey, ...MEDIA_PH_SPECS[foundKey] } : null;
-}
-
-function evaluateMediaPh(mediaName, actualPhRaw) {
-  const spec = getMediaPhSpec(mediaName);
-  const normalized = String(actualPhRaw ?? '').replace(',', '.').trim();
-  const actual = normalized === '' ? NaN : Number(normalized);
-
-  if (!spec) {
-    return {
-      spec: null,
-      specText: '-',
-      actual: Number.isFinite(actual) ? actual : null,
-      status: Number.isFinite(actual) ? 'NO_SPEC' : 'PENDING'
-    };
-  }
-
-  if (!Number.isFinite(actual)) {
-    return { spec, specText: spec.label, actual: null, status: 'PENDING' };
-  }
-
-  const ok = actual >= spec.min && actual <= spec.max;
-  return { spec, specText: spec.label, actual, status: ok ? 'OK' : 'OOS' };
-}
-
-function _getSelectedPhMediaName() {
-  const typeEl = document.getElementById('ph_media_type');
-  const customWrap = document.getElementById('ph_media_custom_wrap');
-  const customEl = document.getElementById('ph_media_custom');
-  const legacyEl = document.getElementById('ph_media');
-
-  if (typeEl) {
-    const val = String(typeEl.value || '').trim();
-    if (val === 'OTHER') {
-      if (customWrap) customWrap.classList.remove('hidden');
-      return String(customEl?.value || '').trim() || 'OTHER';
-    }
-    if (customWrap) customWrap.classList.add('hidden');
-    return val;
-  }
-
-  return String(legacyEl?.value || '').trim();
-}
-
-function syncCekPhSpecUI() {
-  const phEl = document.getElementById('ph_hasil');
-  const specEl = document.getElementById('ph_spec_info');
-  const badgeEl = document.getElementById('ph_status_badge');
-  if (!phEl) return;
-
-  const mediaName = _getSelectedPhMediaName();
-  const res = evaluateMediaPh(mediaName, phEl.value);
-
-  if (specEl) {
-  const mediaLabel = res.spec?.key || mediaName || '-';
-  specEl.textContent = res.spec
-    ? `Toleransi (${mediaLabel}): ${res.specText}`
-    : 'Toleransi: tidak terdaftar';
-}
-
-  if (!badgeEl) return;
-  if (res.status === 'OK') {
-    badgeEl.textContent = 'MEMENUHI (OK)';
-    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-emerald-100 text-emerald-700 font-semibold';
-  } else if (res.status === 'OOS') {
-    badgeEl.textContent = 'TIDAK MEMENUHI (OOS)';
-    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-rose-100 text-rose-700 font-semibold';
-  } else if (res.status === 'NO_SPEC') {
-    badgeEl.textContent = 'CEK MANUAL';
-    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-amber-100 text-amber-700 font-semibold';
-  } else {
-    badgeEl.textContent = '-';
-    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-500';
-  }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  ['ph_media_type', 'ph_media_custom', 'ph_media', 'ph_hasil'].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener('change', syncCekPhSpecUI);
-    el.addEventListener('input', syncCekPhSpecUI);
-  });
-  syncCekPhSpecUI();
-});
-
-
-// Helper syncrone tombol
-function syncSterilAlatButtons() {
-  const acCode = (document.getElementById('sa_autoclave')?.value || 'AC001').trim();
-  const acSess = _saSess(acCode);
-  const saBtn = document.getElementById('sa_toggleTimerBtn');
-  const saAdd = document.getElementById('sa_addBtn');
-  if (saBtn) {
-    saBtn.textContent = acSess.isRunning ? `Stop Timer (${acCode})` : `Mulai Timer (${acCode})`;
-    saBtn.className = acSess.isRunning
-      ? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
-      : 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
-  }
-  if (saAdd) saAdd.disabled = !!acSess.isRunning;
-
-  const ovCode = (document.getElementById('ov_kode')?.value || 'OV001').trim();
-  const ovSess = _ovSess(ovCode);
-  const ovBtn = document.getElementById('ov_toggleTimerBtn');
-  const ovAdd = document.getElementById('ov_addBtn');
-  if (ovBtn) {
-    ovBtn.textContent = ovSess.isRunning ? `Stop Timer (${ovCode})` : `Mulai Timer (${ovCode})`;
-    ovBtn.className = ovSess.isRunning
-      ? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
-      : 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
-  }
-  if (ovAdd) ovAdd.disabled = !!ovSess.isRunning;
-}
-
-function renderSterilAlatBatchInfo() {
-  const acCode = String(document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
-  const ovCode = String(document.getElementById('ov_kode')?.value || 'OV001').trim().toUpperCase();
-
-  const acSess = typeof _saSess === 'function' ? _saSess(acCode) : null;
-  const ovSess = typeof _ovSess === 'function' ? _ovSess(ovCode) : null;
-
-  const acInfoEl = document.getElementById('sa_lastBatchInfo');
-  if (acInfoEl) {
-    const info = acSess?.lastBatch || APP_STATE?.lastAutoclaveBatch;
-    acInfoEl.textContent = info
-      ? `Batch terakhir (${acCode}): ${info.kodeBatch} (${info.timestamp})`
-      : '';
-  }
-
-  const ovInfoEl = document.getElementById('ov_lastBatchInfo');
-  if (ovInfoEl) {
-    const info = ovSess?.lastBatch || APP_STATE?.lastOvenBatch;
-    ovInfoEl.textContent = info
-      ? `Batch terakhir (${ovCode}): ${info.kodeBatch} (${info.timestamp})`
-      : '';
-  }
-}
-// Helper Kode Unik Batch Inokulasi & Inkubasi
-function extractMediaTagForBatch(listInokulasi) {
-if (!Array.isArray(listInokulasi) || listInokulasi.length === 0) return 'MEDIA';
-
-const tags = [];
-const seen = new Set();
-
-listInokulasi.forEach(item => {
-if (!item) return;
-let rawCode = '';
-
-const noUnik = String(item.noUnik || '').trim();
-const parts = noUnik.split('-').filter(Boolean);
-if (parts.length >= 3) {
-rawCode = parts[1];
-} else if (item.agar) {
-rawCode = String(item.agar).trim();
-} else if (noUnik) {
-rawCode = noUnik;
-}
-
-const cleanCode = rawCode.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-if (cleanCode && !seen.has(cleanCode)) {
-seen.add(cleanCode);
-tags.push(cleanCode);
-}
-});
-
-return tags.length > 0 ? tags.join('+') : 'MEDIA';
-}
-
-function generateInokulasiBatchCode(mediaTag = 'MEDIA') {
-const now = new Date();
-const pad = n => String(n).padStart(2, '0');
-const ymd = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
-const hms = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-const rand = Math.floor(100 + Math.random() * 900);
-const safeTag = String(mediaTag || 'MEDIA').replace(/[^a-zA-Z0-9+_-]/g, '').toUpperCase() || 'MEDIA';
-return `INOK-${ymd}-${hms}-${rand}-${safeTag}`;
-}
-
-function getCompletedInkubasiBatchSet() {
-const completed = new Set();
-if (Array.isArray(APP_STATE.completedInkubasiBatches)) {
-APP_STATE.completedInkubasiBatches.forEach(code => {
-if (code) completed.add(String(code).trim());
-});
-}
-if (Array.isArray(APP_STATE.listInkubasi)) {
-APP_STATE.listInkubasi.forEach(item => {
-if (item && item.batchCode) completed.add(String(item.batchCode).trim());
-});
-}
-return completed;
-}
-
-function renderInokulasiBatchDropdown() {
-const selectEl = document.getElementById('ink_kodeUnikInokulasi');
-if (!selectEl) return;
-
-const completedSet = getCompletedInkubasiBatchSet();
-const batches = Array.isArray(APP_STATE.inokulasiBatches)
-? APP_STATE.inokulasiBatches.filter(b => b && b.kodeUnik && !completedSet.has(String(b.kodeUnik).trim()))
-: [];
-
-const currentVal = selectEl.value;
-selectEl.innerHTML = `<option value="">-- Pilih Kode Unik Inokulasi --</option>`;
-
-batches.forEach(b => {
-const opt = document.createElement('option');
-opt.value = b.kodeUnik;
-const count = Array.isArray(b.komposits) ? b.komposits.length : 0;
-opt.textContent = `${b.kodeUnik} (${count} sampel)`;
-selectEl.appendChild(opt);
-});
-
-if (currentVal && batches.some(b => b.kodeUnik === currentVal)) {
-selectEl.value = currentVal;
-}
-}
-
-async function loadInokulasiBatches(showAlertOnEmpty = false) {
-if (!Array.isArray(APP_STATE.inokulasiBatches)) {
-APP_STATE.inokulasiBatches = [];
-}
-if (!Array.isArray(APP_STATE.completedInkubasiBatches)) {
-APP_STATE.completedInkubasiBatches = [];
-}
-
-const completedSet = getCompletedInkubasiBatchSet();
-const mergedMap = new Map();
-
-APP_STATE.inokulasiBatches.forEach(b => {
-if (b && b.kodeUnik && !completedSet.has(String(b.kodeUnik).trim())) {
-mergedMap.set(String(b.kodeUnik).trim(), {
-kodeUnik: String(b.kodeUnik).trim(),
-timestamp: b.timestamp || '',
-pic: b.pic || '',
-komposits: Array.isArray(b.komposits) ? [...new Set(b.komposits.map(k => String(k).trim()).filter(Boolean))] : []
-});
-}
-});
-
-if (CONFIG && CONFIG.GAS_URL) {
-try {
-const res = await fetch(`${CONFIG.GAS_URL}?action=getInokulasiBatches`);
-const data = await res.json();
-if (data && data.status === 'success' && Array.isArray(data.batches)) {
-data.batches.forEach(b => {
-const code = b && b.kodeUnik ? String(b.kodeUnik).trim() : '';
-if (!code || completedSet.has(code)) return;
-const komps = Array.isArray(b.komposits)
-? [...new Set(b.komposits.map(k => String(k).trim()).filter(Boolean))]
-: [];
-if (komps.length > 0) {
-mergedMap.set(code, {
-kodeUnik: code,
-timestamp: b.timestamp || '',
-pic: b.pic || '',
-komposits: komps
-});
-}
-});
-}
-} catch (err) {
-console.warn('Gagal memuat batch inokulasi dari server:', err);
-}
-}
-
-APP_STATE.inokulasiBatches = Array.from(mergedMap.values());
-if (typeof savePersistedState === 'function') {
-savePersistedState();
-}
-renderInokulasiBatchDropdown();
-
-if (showAlertOnEmpty && APP_STATE.inokulasiBatches.length === 0) {
-alert('Belum ada kode unik inokulasi yang siap diinkubasi.');
-}
-}
-
-function applyInokulasiBatchToTable(kodeUnik) {
-  ensureInkubasiMultiState();
-
-  const selectEl = document.getElementById('ink_kodeUnikInokulasi');
-  const cleanBatchCode = String(kodeUnik || '').trim();
-  if (!cleanBatchCode) return;
-
-  const kodeInk = INK_CODES.includes(document.getElementById('ink_kode')?.value)
-    ? document.getElementById('ink_kode').value
-    : 'IN001';
-
-  const suhuInput = String(document.getElementById('ink_suhu')?.value || '').trim();
-  const timerState = APP_STATE.inkubatorTimers[kodeInk];
-  const suhuInk = suhuInput || timerState.suhu || '-';
-
-  const batch = (APP_STATE.inokulasiBatches || []).find(
-    b => String(b.kodeUnik || '').trim() === cleanBatchCode
-  );
-
-  if (!batch || !Array.isArray(batch.komposits) || batch.komposits.length === 0) {
-    if (selectEl) selectEl.value = '';
-    return;
-  }
-
-  if (suhuInput && !timerState.running) {
-    timerState.suhu = suhuInput;
-  }
-
-  batch.komposits.forEach(komp => {
-    const cleanKomp = normalizeInkubasiCode(komp) || String(komp || '').trim();
-    if (!cleanKomp) return;
-
-    const alreadyInTable = APP_STATE.listInkubasi.some(
-      row =>
-        String(row.komposit || '').trim().toUpperCase() === cleanKomp.toUpperCase() &&
-        String(row.kode || '') === kodeInk &&
-        String(row.batchCode || '').trim() === cleanBatchCode
-    );
-
-    if (!alreadyInTable) {
-      APP_STATE.listInkubasi.push({
-        kode: kodeInk,
-        suhu: timerState.suhu || suhuInk,
-        komposit: cleanKomp,
-        batchCode: cleanBatchCode
-      });
-    }
-  });
-
-  if (typeof savePersistedState === 'function') {
-    savePersistedState();
-  }
-  saveInkubasiMultiState();
-  renderInkubasiUI();
-}
-
-// Inisialisasi 5 baris sampel komposit & sinkronisasi timer saat load/refresh
-// Inisialisasi 5 baris sampel komposit & sinkronisasi timer saat load/refresh
-window.addEventListener('DOMContentLoaded', () => {
-  const container = document.getElementById('ks_samplesContainer');
-  if (container && container.children.length === 0) {
-    for (let i = 1; i <= 5; i++) {
-      container.innerHTML += `
-        <div class="p-3 border rounded-lg bg-slate-50 grid grid-cols-1 md:grid-cols-2 gap-2">
-          <div>
-            <label class="text-xs font-semibold" style="color: #0f172a !important;">Sampel ${i} (No Material)</label>
-            <div class="flex gap-1 mt-1">
-              <input type="text" id="ks_mat_${i}" name="x_ks_mat_${i}_310" maxlength="64" placeholder="Scan atau ketik no material..." class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white" />
-            </div>
-          </div>
-          <div>
-            <label class="text-xs font-semibold" style="color: #0f172a !important;">Hasil Timbang ${i} (ESP32)</label>
-            <div class="flex gap-1 mt-1">
-              <input type="number" step="0.01" id="ks_berat_${i}" name="x_ks_wt_${i}_320" placeholder="0.00" class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white font-semibold" />
-            </div>
-          </div>
-        </div>`;
-    }
-  }
-
-  for (let i = 1; i <= 5; i++) {
-    const matEl = document.getElementById(`ks_mat_${i}`);
-    if (!matEl) continue;
-
-    matEl.setAttribute('maxlength', '64');
-
-    let isNormalizing = false;
-    let lockedToken = '';
-
-    const clampOnCommit = () => {
-      isNormalizing = true;
-      try {
-        const raw = String(matEl.value || '').replace(/[\r\n]+/g, ' ').trim();
-        const finalVal = raw ? extractSampleCode10or12(raw) : '';
-        matEl.value = finalVal;
-        lockedToken = finalVal;
-      } finally {
-        isNormalizing = false;
-      }
-    };
-
-    const syncHidInput = () => {
-      if (isNormalizing) return;
-      isNormalizing = true;
-      try {
-        const cleaned = String(matEl.value || '').replace(/[\r\n]+/g, ' ').replace(/^\s+/, '');
-        if (!cleaned) {
-          lockedToken = '';
-          matEl.value = '';
-          return;
-        }
-        if (/\s/.test(cleaned)) {
-          const extracted = extractSampleCode10or12(cleaned.split(/\s+/)[0]);
-          lockedToken = extracted;
-          if (matEl.value !== extracted) matEl.value = extracted;
-        }
-      } finally {
-        isNormalizing = false;
-      }
-    };
-
-    if (matEl.dataset.hidClampBound !== '1') {
-      matEl.dataset.hidClampBound = '1';
-
-      matEl.addEventListener('beforeinput', (e) => {
-        if (isNormalizing) return;
-        if (lockedToken && (e.inputType === 'insertText' || e.inputType === 'insertCompositionText')) {
-          if (String(matEl.value || '').trim().length > 0 && e.data && !/[\r\n]/.test(e.data)) {
-            e.preventDefault();
-          }
-        }
-      });
-
-      matEl.addEventListener('input', () => {
-        if (/[\r\n]/.test(matEl.value)) {
-          clampOnCommit();
-          return;
-        }
-        if (!String(matEl.value || '').trim()) {
-          lockedToken = '';
-        }
-        syncHidInput();
-      });
-
-      matEl.addEventListener('paste', (e) => {
-        e.preventDefault();
-        const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
-        isNormalizing = true;
-        try {
-          const finalVal = extractSampleCode10or12(text);
-          matEl.value = finalVal;
-          lockedToken = finalVal;
-        } finally {
-          isNormalizing = false;
-        }
-      });
-
-      matEl.addEventListener('blur', clampOnCommit);
-      matEl.addEventListener('focus', () => {
-        if (!String(matEl.value || '').trim()) lockedToken = '';
-      });
-    }
-
-    const focusBerat = () => {
-      const beratEl = document.getElementById(`ks_berat_${i}`);
-      requestAnimationFrame(() => {
-        beratEl?.focus();
-        beratEl?.select?.();
-      });
-    };
-
-    if (typeof bindHidCompositeEnter === 'function') {
-      bindHidCompositeEnter(`ks_mat_${i}`, () => {
-        clampOnCommit();
-        focusBerat();
-      });
-    } else if (matEl.dataset.hidFallbackBound !== '1') {
-      matEl.dataset.hidFallbackBound = '1';
-      matEl.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' && e.keyCode !== 13) return;
-        e.preventDefault();
-        e.stopPropagation();
-        clampOnCommit();
-        focusBerat();
-      }, true);
-    }
-  }
-
-  if (typeof applyAntiAutofillAttributes === 'function') {
-    applyAntiAutofillAttributes();
-  }
-
-  _restoreSterilUnitsFromState();
-  renderInokulasiBatchDropdown();
-  renderAllTimers();
-  setInterval(renderAllTimers, 1000);
-});
-// Helper Umum
+// ============================================================================
+// 0. CORE, HELPER UMUM, DASHBOARD & RENDER TIMER
+// ============================================================================
 function formatDuration(ms) {
 const sec = Math.max(0, Math.floor(ms / 1000));
 const m = String(Math.floor(sec / 60)).padStart(2, '0');
@@ -881,6 +164,104 @@ const box = document.getElementById('menuRunningBox');
 if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+// Reset kolom input saat kembali ke Menu (tabel timer running tetap dipertahankan)
+function resetDraftForms() {
+const quickSearch = document.getElementById('menuQuickSearchInput');
+if (quickSearch) quickSearch.value = '';
+
+const saSuhu = document.getElementById('sa_suhu');
+const saTekanan = document.getElementById('sa_tekanan');
+const saQty = document.getElementById('sa_qty');
+const saAutoclave = document.getElementById('sa_autoclave');
+const saAlat = document.getElementById('sa_alat');
+if (saSuhu) saSuhu.value = '';
+if (saTekanan) saTekanan.value = '';
+if (saQty) saQty.value = '';
+if (saAutoclave) saAutoclave.selectedIndex = 0;
+if (saAlat) saAlat.selectedIndex = 0;
+
+const ovKode = document.getElementById('ov_kode');
+const ovSuhu = document.getElementById('ov_suhu');
+const ovAlat = document.getElementById('ov_alat');
+const ovQty = document.getElementById('ov_qty');
+if (ovKode) ovKode.selectedIndex = 0;
+if (ovSuhu) ovSuhu.value = '';
+if (ovAlat) ovAlat.selectedIndex = 0;
+if (ovQty) ovQty.value = '';
+
+const ksKode = document.getElementById('ks_kodeKomposit');
+if (ksKode) ksKode.value = '';
+for (let i = 1; i <= 5; i++) {
+const mat = document.getElementById(`ks_mat_${i}`);
+const berat = document.getElementById(`ks_berat_${i}`);
+if (mat) mat.value = '';
+if (berat) berat.value = '';
+}
+
+const ssKode = document.getElementById('ss_kodeKomposit');
+const ssBerat = document.getElementById('ss_berat');
+if (ssKode) ssKode.value = '';
+if (ssBerat) ssBerat.value = '';
+
+const pmLot = document.getElementById('pm_lot');
+const pmKode = document.getElementById('pm_kode');
+const pmBerat = document.getElementById('pm_berat');
+const qrBox = document.getElementById('qrResultBox');
+const qrCanvas = document.getElementById('qrcodeCanvas');
+if (pmLot) pmLot.value = '';
+if (pmKode) pmKode.value = '';
+if (pmBerat) pmBerat.value = '';
+if (qrBox) qrBox.classList.add('hidden');
+if (qrCanvas) qrCanvas.innerHTML = '';
+
+const plAq = document.getElementById('pl_aquades');
+const plLot = document.getElementById('pl_lot');
+const plKode = document.getElementById('pl_kode');
+const plVol = document.getElementById('pl_volume');
+if (plAq) plAq.value = '';
+if (plLot) plLot.value = '';
+if (plKode) plKode.value = '';
+if (plVol) plVol.value = '';
+
+const smSuhu = document.getElementById('sm_suhu');
+const smTekanan = document.getElementById('sm_tekanan');
+const smNoUnik = document.getElementById('sm_noUnik');
+const smAutoclave = document.getElementById('sm_autoclave');
+if (smSuhu) smSuhu.value = '';
+if (smTekanan) smTekanan.value = '';
+if (smNoUnik) smNoUnik.value = '';
+if (smAutoclave) smAutoclave.selectedIndex = 0;
+
+const phNoUnik = document.getElementById('ph_noUnik');
+const phHasil = document.getElementById('ph_hasil');
+if (phNoUnik) phNoUnik.value = '';
+if (phHasil) phHasil.value = '';
+
+const inokNoUnik = document.getElementById('inok_noUnik');
+const inokPengenceran = document.getElementById('inok_pengenceran');
+const inokAgar = document.getElementById('inok_agar');
+const inokKomposit = document.getElementById('inok_komposit');
+if (inokNoUnik) inokNoUnik.value = '';
+if (inokPengenceran) inokPengenceran.selectedIndex = 0;
+if (inokAgar) inokAgar.value = '';
+if (inokKomposit) inokKomposit.value = '';
+
+const inkBatchSelect = document.getElementById('ink_kodeUnikInokulasi');
+const inkKode = document.getElementById('ink_kode');
+const inkSuhu = document.getElementById('ink_suhu');
+const inkKomposit = document.getElementById('ink_komposit');
+if (inkBatchSelect) inkBatchSelect.value = '';
+if (inkKode) inkKode.selectedIndex = 0;
+if (inkSuhu) inkSuhu.value = '';
+if (inkKomposit) inkKomposit.value = '';
+
+const searchInput = document.getElementById('search_noMaterial');
+const searchResult = document.getElementById('searchResultContainer');
+if (searchInput) searchInput.value = '';
+if (searchResult) searchResult.innerHTML = '';
+
+updateMenuDashboard();
+}
 
 //cek
 function renderAllTimers() {
@@ -987,109 +368,262 @@ if (inokBody) {
   }
 }
 
-
 syncSterilAlatButtons();
 updateMenuDashboard();
 }
 
-// Reset kolom input saat kembali ke Menu (tabel timer running tetap dipertahankan)
-function resetDraftForms() {
-const quickSearch = document.getElementById('menuQuickSearchInput');
-if (quickSearch) quickSearch.value = '';
-
-const saSuhu = document.getElementById('sa_suhu');
-const saTekanan = document.getElementById('sa_tekanan');
-const saQty = document.getElementById('sa_qty');
-const saAutoclave = document.getElementById('sa_autoclave');
-const saAlat = document.getElementById('sa_alat');
-if (saSuhu) saSuhu.value = '';
-if (saTekanan) saTekanan.value = '';
-if (saQty) saQty.value = '';
-if (saAutoclave) saAutoclave.selectedIndex = 0;
-if (saAlat) saAlat.selectedIndex = 0;
-
-const ovKode = document.getElementById('ov_kode');
-const ovSuhu = document.getElementById('ov_suhu');
-const ovAlat = document.getElementById('ov_alat');
-const ovQty = document.getElementById('ov_qty');
-if (ovKode) ovKode.selectedIndex = 0;
-if (ovSuhu) ovSuhu.value = '';
-if (ovAlat) ovAlat.selectedIndex = 0;
-if (ovQty) ovQty.value = '';
-
-const ksKode = document.getElementById('ks_kodeKomposit');
-if (ksKode) ksKode.value = '';
-for (let i = 1; i <= 5; i++) {
-const mat = document.getElementById(`ks_mat_${i}`);
-const berat = document.getElementById(`ks_berat_${i}`);
-if (mat) mat.value = '';
-if (berat) berat.value = '';
+// ============================================================================
+// 1. STERILISASI ALAT (AUTOCLAVE & OVEN)
+// ============================================================================
+// Sterilisasi alat kode batch
+function sanitizeCodePart(val, fallback = 'ITEM') {
+const cleaned = String(val || '')
+.trim()
+.replace(/[^a-zA-Z0-9]/g, '')
+.toUpperCase();
+return cleaned || fallback;
+}
+ 
+function buildUniqueToolBatchCode(prefix, alatName, unitCode, indexOffset = 0) {
+const now = new Date();
+const pad = n => String(n).padStart(2, '0');
+const ymd = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+const hms = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+const rand = Math.floor(100 + Math.random() * 900) + (indexOffset % 10);
+const alatTag = sanitizeCodePart(alatName, 'ALAT');
+const unitTag = sanitizeCodePart(unitCode, prefix);
+return `${prefix}-${ymd}-${hms}-${rand}-${alatTag}-${unitTag}`;
 }
 
-const ssKode = document.getElementById('ss_kodeKomposit');
-const ssBerat = document.getElementById('ss_berat');
-if (ssKode) ssKode.value = '';
-if (ssBerat) ssBerat.value = '';
+function buildRowsGroupedByTool(listItems, mode, nowMs, timestampStr, picName) {
+const batchMap = new Map();
+const generatedCodes = [];
 
-const pmLot = document.getElementById('pm_lot');
-const pmKode = document.getElementById('pm_kode');
-const pmBerat = document.getElementById('pm_berat');
-const qrBox = document.getElementById('qrResultBox');
-const qrCanvas = document.getElementById('qrcodeCanvas');
-if (pmLot) pmLot.value = '';
-if (pmKode) pmKode.value = '';
-if (pmBerat) pmBerat.value = '';
-if (qrBox) qrBox.classList.add('hidden');
-if (qrCanvas) qrCanvas.innerHTML = '';
-
-const plAq = document.getElementById('pl_aquades');
-const plLot = document.getElementById('pl_lot');
-const plKode = document.getElementById('pl_kode');
-const plVol = document.getElementById('pl_volume');
-if (plAq) plAq.value = '';
-if (plLot) plLot.value = '';
-if (plKode) plKode.value = '';
-if (plVol) plVol.value = '';
-
-const smSuhu = document.getElementById('sm_suhu');
-const smTekanan = document.getElementById('sm_tekanan');
-const smNoUnik = document.getElementById('sm_noUnik');
-const smAutoclave = document.getElementById('sm_autoclave');
-if (smSuhu) smSuhu.value = '';
-if (smTekanan) smTekanan.value = '';
-if (smNoUnik) smNoUnik.value = '';
-if (smAutoclave) smAutoclave.selectedIndex = 0;
-
-const phNoUnik = document.getElementById('ph_noUnik');
-const phHasil = document.getElementById('ph_hasil');
-if (phNoUnik) phNoUnik.value = '';
-if (phHasil) phHasil.value = '';
-
-const inokNoUnik = document.getElementById('inok_noUnik');
-const inokPengenceran = document.getElementById('inok_pengenceran');
-const inokAgar = document.getElementById('inok_agar');
-const inokKomposit = document.getElementById('inok_komposit');
-if (inokNoUnik) inokNoUnik.value = '';
-if (inokPengenceran) inokPengenceran.selectedIndex = 0;
-if (inokAgar) inokAgar.value = '';
-if (inokKomposit) inokKomposit.value = '';
-
-const inkBatchSelect = document.getElementById('ink_kodeUnikInokulasi');
-const inkKode = document.getElementById('ink_kode');
-const inkSuhu = document.getElementById('ink_suhu');
-const inkKomposit = document.getElementById('ink_komposit');
-if (inkBatchSelect) inkBatchSelect.value = '';
-if (inkKode) inkKode.selectedIndex = 0;
-if (inkSuhu) inkSuhu.value = '';
-if (inkKomposit) inkKomposit.value = '';
-
-const searchInput = document.getElementById('search_noMaterial');
-const searchResult = document.getElementById('searchResultContainer');
-if (searchInput) searchInput.value = '';
-if (searchResult) searchResult.innerHTML = '';
-
-updateMenuDashboard();
+listItems.forEach((item, idx) => {
+const toolKey = String(item.alat || '').trim().toLowerCase() || `alat_${idx}`;
+if (!batchMap.has(toolKey)) {
+const unitVal = mode === 'oven' ? item.oven : item.autoclave;
+const code = buildUniqueToolBatchCode(
+mode === 'oven' ? 'OV' : 'AC',
+item.alat,
+unitVal,
+batchMap.size
+);
+batchMap.set(toolKey, {
+alat: item.alat || '-',
+kodeUnik: code
+});
+generatedCodes.push(`${item.alat || '-'}: ${code}`);
 }
+});
+
+const rows = listItems.map((item, idx) => {
+const toolKey = String(item.alat || '').trim().toLowerCase() || `alat_${idx}`;
+const kodeUnikAlat = batchMap.get(toolKey).kodeUnik;
+const durasi = formatDuration(nowMs - item.startTime);
+
+if (mode === 'oven') {
+return [
+timestampStr,
+picName,
+item.oven,
+item.suhu,
+"-",
+item.alat,
+item.qty,
+durasi,
+kodeUnikAlat
+];
+}
+
+return [
+timestampStr,
+picName,
+item.autoclave,
+item.suhu,
+item.tekanan,
+item.alat,
+item.qty,
+durasi,
+kodeUnikAlat
+];
+});
+
+return { rows, generatedCodes };
+}
+
+// Cek
+function _saPersist() {
+if (typeof savePersistedState === 'function') savePersistedState();
+}
+
+function _saMap() {
+  if (!APP_STATE._saUnits || typeof APP_STATE._saUnits !== 'object') {
+    APP_STATE._saUnits = {
+      AC001: { draft: [], active: [], isRunning: false, lastBatch: null },
+      AC002: { draft: [], active: [], isRunning: false, lastBatch: null },
+      AC003: { draft: [], active: [], isRunning: false, lastBatch: null }
+    };
+  }
+  return APP_STATE._saUnits;
+}
+
+function _ovMap() {
+  if (!APP_STATE._ovUnits || typeof APP_STATE._ovUnits !== 'object') {
+    APP_STATE._ovUnits = {
+      OV001: { draft: [], active: [], isRunning: false, lastBatch: null },
+      OV002: { draft: [], active: [], isRunning: false, lastBatch: null }
+    };
+  }
+  return APP_STATE._ovUnits;
+}
+
+function _saSess(code) {
+  const k = String(code || 'AC001').trim().toUpperCase();
+  const map = _saMap();
+  if (!map[k]) map[k] = { draft: [], active: [], isRunning: false, lastBatch: null };
+  return map[k];
+}
+
+function _ovSess(code) {
+  const k = String(code || 'OV001').trim().toUpperCase();
+  const map = _ovMap();
+  if (!map[k]) map[k] = { draft: [], active: [], isRunning: false, lastBatch: null };
+  return map[k];
+}
+
+function _syncActiveSterilLists() {
+  const acMap = _saMap();
+  APP_STATE.listSterilisasiAlat = Object.entries(acMap).flatMap(([code, s]) => {
+    if (!s || !s.isRunning || !Array.isArray(s.active)) return [];
+    const unit = String(code || 'AC001').trim().toUpperCase();
+    return s.active.map(it => ({ ...it, autoclave: it.autoclave || unit }));
+  });
+
+  const ovMap = _ovMap();
+  APP_STATE.listSterilisasiOven = Object.entries(ovMap).flatMap(([code, s]) => {
+    if (!s || !s.isRunning || !Array.isArray(s.active)) return [];
+    const unit = String(code || 'OV001').trim().toUpperCase();
+    return s.active.map(it => ({ ...it, oven: it.oven || unit }));
+  });
+}
+
+function _restoreSterilUnitsFromState() {
+  const state = typeof APP_STATE !== 'undefined' ? APP_STATE : window.APP_STATE;
+  if (!state) return;
+
+  if (!state._saUnits || typeof state._saUnits !== 'object') {
+    state._saUnits = {
+      AC001: { draft: [], active: [], isRunning: false, lastBatch: null },
+      AC002: { draft: [], active: [], isRunning: false, lastBatch: null },
+      AC003: { draft: [], active: [], isRunning: false, lastBatch: null }
+    };
+  }
+  if (!state._ovUnits || typeof state._ovUnits !== 'object') {
+    state._ovUnits = {
+      OV001: { draft: [], active: [], isRunning: false, lastBatch: null },
+      OV002: { draft: [], active: [], isRunning: false, lastBatch: null }
+    };
+  }
+
+  const listSA = Array.isArray(state.listSterilisasiAlat) ? state.listSterilisasiAlat : [];
+  if (listSA.length > 0) {
+    const groupedSA = {};
+    listSA.forEach(it => {
+      if (!it) return;
+      const code = String(it.autoclave || 'AC001').trim().toUpperCase();
+      if (!groupedSA[code]) groupedSA[code] = [];
+      groupedSA[code].push({ ...it, autoclave: code });
+    });
+    Object.entries(groupedSA).forEach(([code, items]) => {
+      const s = _saSess(code);
+      if (!s.isRunning || !Array.isArray(s.active) || s.active.length === 0) {
+        s.active = items;
+        s.isRunning = true;
+      }
+    });
+  }
+
+  const listOV = Array.isArray(state.listSterilisasiOven) ? state.listSterilisasiOven : [];
+  if (listOV.length > 0) {
+    const groupedOV = {};
+    listOV.forEach(it => {
+      if (!it) return;
+      const code = String(it.oven || 'OV001').trim().toUpperCase();
+      if (!groupedOV[code]) groupedOV[code] = [];
+      groupedOV[code].push({ ...it, oven: code });
+    });
+    Object.entries(groupedOV).forEach(([code, items]) => {
+      const s = _ovSess(code);
+      if (!s.isRunning || !Array.isArray(s.active) || s.active.length === 0) {
+        s.active = items;
+        s.isRunning = true;
+      }
+    });
+  }
+
+  _syncActiveSterilLists();
+}
+
+function removeDraftSterilItem(mode, code, idx) {
+const sess = mode === 'oven' ? _ovSess(code) : _saSess(code);
+if (sess.isRunning) return;
+sess.draft.splice(idx, 1);
+_saPersist();
+renderAllTimers();
+}
+
+// Helper syncrone tombol
+function syncSterilAlatButtons() {
+  const acCode = (document.getElementById('sa_autoclave')?.value || 'AC001').trim();
+  const acSess = _saSess(acCode);
+  const saBtn = document.getElementById('sa_toggleTimerBtn');
+  const saAdd = document.getElementById('sa_addBtn');
+  if (saBtn) {
+    saBtn.textContent = acSess.isRunning ? `Stop Timer (${acCode})` : `Mulai Timer (${acCode})`;
+    saBtn.className = acSess.isRunning
+      ? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
+      : 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
+  }
+  if (saAdd) saAdd.disabled = !!acSess.isRunning;
+
+  const ovCode = (document.getElementById('ov_kode')?.value || 'OV001').trim();
+  const ovSess = _ovSess(ovCode);
+  const ovBtn = document.getElementById('ov_toggleTimerBtn');
+  const ovAdd = document.getElementById('ov_addBtn');
+  if (ovBtn) {
+    ovBtn.textContent = ovSess.isRunning ? `Stop Timer (${ovCode})` : `Mulai Timer (${ovCode})`;
+    ovBtn.className = ovSess.isRunning
+      ? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
+      : 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
+  }
+  if (ovAdd) ovAdd.disabled = !!ovSess.isRunning;
+}
+
+function renderSterilAlatBatchInfo() {
+  const acCode = String(document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
+  const ovCode = String(document.getElementById('ov_kode')?.value || 'OV001').trim().toUpperCase();
+
+  const acSess = typeof _saSess === 'function' ? _saSess(acCode) : null;
+  const ovSess = typeof _ovSess === 'function' ? _ovSess(ovCode) : null;
+
+  const acInfoEl = document.getElementById('sa_lastBatchInfo');
+  if (acInfoEl) {
+    const info = acSess?.lastBatch || APP_STATE?.lastAutoclaveBatch;
+    acInfoEl.textContent = info
+      ? `Batch terakhir (${acCode}): ${info.kodeBatch} (${info.timestamp})`
+      : '';
+  }
+
+  const ovInfoEl = document.getElementById('ov_lastBatchInfo');
+  if (ovInfoEl) {
+    const info = ovSess?.lastBatch || APP_STATE?.lastOvenBatch;
+    ovInfoEl.textContent = info
+      ? `Batch terakhir (${ovCode}): ${info.kodeBatch} (${info.timestamp})`
+      : '';
+  }
+}
+
 //cek
 function addSterilisasiAlat() {
   const autoclave = String(document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
@@ -1232,6 +766,37 @@ async function stopAndSaveSterilisasiOven(targetCode = null) {
     if (typeof renderSterilAlatBatchInfo === 'function') renderSterilAlatBatchInfo();
   }
 }
+
+// ============================================================================
+// 2. KOMPOSIT SAMPEL & SUB SAMPLING
+// ============================================================================
+//Fungsi 10 karakter
+function bindCompositeScannerInput(inputId = 'scan_komposit', maxLen = 10) {
+  const el = document.getElementById(inputId);
+  if (!el || el.dataset.hidBound === '1') return;
+  el.dataset.hidBound = '1';
+
+  let scanTimer = null;
+
+  el.addEventListener('input', () => {
+    // Bersihkan spasi/newline bawaan scanner HID
+    let val = el.value.replace(/[\r\n]/g, '').trim();
+
+    if (val.length > maxLen) {
+      val = val.slice(0, maxLen); // potong ke 10 karakter
+      el.value = val;
+    }
+
+    // Opsional: tunggu jeda singkat (misal 80ms) setelah burst ketikan HID selesai
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(() => {
+      if (val.length === maxLen && typeof handleCompositeScan === 'function') {
+        handleCompositeScan(val);
+      }
+    }, 80);
+  });
+}
+
 // 2. Komposit Sampel
 function extractSampleCode10or12(rawValue) {
   const cleaned = String(rawValue || '')
@@ -1317,7 +882,9 @@ async function saveSubSampling() {
 }
 window.saveSubSampling = saveSubSampling;
 
-// 3. Penimbangan Media
+// ============================================================================
+// 3. PENIMBANGAN MEDIA
+// ============================================================================
 async function savePenimbanganMedia() {
   const lot = document.getElementById('pm_lot').value.trim();
   const kode = document.getElementById('pm_kode').value.trim();
@@ -1340,7 +907,9 @@ canvas.innerHTML = '';
 new QRCode(canvas, { text: noUnik, width: 160, height: 160 });
 }
 
-// 4. Pelarutan Media
+// ============================================================================
+// 4. PELARUTAN MEDIA
+// ============================================================================
 async function savePelarutanMedia() {
 const aq = document.getElementById('pl_aquades').value.trim();
 const lot = document.getElementById('pl_lot').value.trim();
@@ -1352,8 +921,9 @@ const ts = new Date().toLocaleString('id-ID');
 await postToSheet('Pelarutan_Media', [[ts, APP_STATE.currentPIC, lot, kode, aq, vol, noUnik]]);
 }
 
-// 5. Sterilisasi Media
-// 5. Sterilisasi Media
+// ============================================================================
+// 5. STERILISASI MEDIA
+// ============================================================================
 const SM_BATCH_STORAGE_KEY = 'rekaman_teknis_sm_batch_v1';
 
 function normalizeMediaCode(raw) {
@@ -1601,7 +1171,116 @@ if (document.readyState === 'loading') {
   if (typeof renderAllTimers === 'function') renderAllTimers();
 }
 
-// 6. Cek pH Media
+// ============================================================================
+// 6. CEK pH MEDIA
+// ============================================================================
+//Helper toleransi pH media
+const MEDIA_PH_SPECS = {
+  TSA:        { min: 7.1, max: 7.5, label: '7,1 - 7,5' },
+  SDA:        { min: 5.4, max: 5.8, label: '5,4 - 5,8' },
+  CA:         { min: 7.0, max: 7.4, label: '7,0 - 7,4' },
+  MSA:        { min: 7.2, max: 7.6, label: '7,2 - 7,6' },
+  MCA:        { min: 6.9, max: 7.3, label: '6,9 - 7,3' },
+  SCDLP20:    { min: 7.1, max: 7.5, label: '7,1 - 7,5' },
+  'EUGON LT': { min: 6.8, max: 7.2, label: '6,8 - 7,2' }
+};
+
+function _normalizeMediaKey(name) {
+  return String(name || '').trim().toUpperCase().replace(/\s+/g, ' ');
+}
+
+function getMediaPhSpec(name) {
+  const key = _normalizeMediaKey(name);
+  if (!key || key === 'OTHER') return null;
+  if (MEDIA_PH_SPECS[key]) return { key, ...MEDIA_PH_SPECS[key] };
+
+  const foundKey = Object.keys(MEDIA_PH_SPECS).find(k => key.includes(k));
+  return foundKey ? { key: foundKey, ...MEDIA_PH_SPECS[foundKey] } : null;
+}
+
+function evaluateMediaPh(mediaName, actualPhRaw) {
+  const spec = getMediaPhSpec(mediaName);
+  const normalized = String(actualPhRaw ?? '').replace(',', '.').trim();
+  const actual = normalized === '' ? NaN : Number(normalized);
+
+  if (!spec) {
+    return {
+      spec: null,
+      specText: '-',
+      actual: Number.isFinite(actual) ? actual : null,
+      status: Number.isFinite(actual) ? 'NO_SPEC' : 'PENDING'
+    };
+  }
+
+  if (!Number.isFinite(actual)) {
+    return { spec, specText: spec.label, actual: null, status: 'PENDING' };
+  }
+
+  const ok = actual >= spec.min && actual <= spec.max;
+  return { spec, specText: spec.label, actual, status: ok ? 'OK' : 'OOS' };
+}
+
+function _getSelectedPhMediaName() {
+  const typeEl = document.getElementById('ph_media_type');
+  const customWrap = document.getElementById('ph_media_custom_wrap');
+  const customEl = document.getElementById('ph_media_custom');
+  const legacyEl = document.getElementById('ph_media');
+
+  if (typeEl) {
+    const val = String(typeEl.value || '').trim();
+    if (val === 'OTHER') {
+      if (customWrap) customWrap.classList.remove('hidden');
+      return String(customEl?.value || '').trim() || 'OTHER';
+    }
+    if (customWrap) customWrap.classList.add('hidden');
+    return val;
+  }
+
+  return String(legacyEl?.value || '').trim();
+}
+
+function syncCekPhSpecUI() {
+  const phEl = document.getElementById('ph_hasil');
+  const specEl = document.getElementById('ph_spec_info');
+  const badgeEl = document.getElementById('ph_status_badge');
+  if (!phEl) return;
+
+  const mediaName = _getSelectedPhMediaName();
+  const res = evaluateMediaPh(mediaName, phEl.value);
+
+  if (specEl) {
+  const mediaLabel = res.spec?.key || mediaName || '-';
+  specEl.textContent = res.spec
+    ? `Toleransi (${mediaLabel}): ${res.specText}`
+    : 'Toleransi: tidak terdaftar';
+}
+
+  if (!badgeEl) return;
+  if (res.status === 'OK') {
+    badgeEl.textContent = 'MEMENUHI (OK)';
+    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-emerald-100 text-emerald-700 font-semibold';
+  } else if (res.status === 'OOS') {
+    badgeEl.textContent = 'TIDAK MEMENUHI (OOS)';
+    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-rose-100 text-rose-700 font-semibold';
+  } else if (res.status === 'NO_SPEC') {
+    badgeEl.textContent = 'CEK MANUAL';
+    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-amber-100 text-amber-700 font-semibold';
+  } else {
+    badgeEl.textContent = '-';
+    badgeEl.className = 'px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-500';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  ['ph_media_type', 'ph_media_custom', 'ph_media', 'ph_hasil'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', syncCekPhSpecUI);
+    el.addEventListener('input', syncCekPhSpecUI);
+  });
+  syncCekPhSpecUI();
+});
+
 async function saveCekPH() {
   const noUnik = document.getElementById('ph_noUnik').value.trim();
   const ph = document.getElementById('ph_hasil').value;
@@ -1630,6 +1309,149 @@ async function saveCekPH() {
     record.phSpec,
     record.phStatus
   ]]);
+}
+
+// ============================================================================
+// 7. INOKULASI
+// ============================================================================
+// Helper Kode Unik Batch Inokulasi & Inkubasi
+function extractMediaTagForBatch(listInokulasi) {
+if (!Array.isArray(listInokulasi) || listInokulasi.length === 0) return 'MEDIA';
+
+const tags = [];
+const seen = new Set();
+
+listInokulasi.forEach(item => {
+if (!item) return;
+let rawCode = '';
+
+const noUnik = String(item.noUnik || '').trim();
+const parts = noUnik.split('-').filter(Boolean);
+if (parts.length >= 3) {
+rawCode = parts[1];
+} else if (item.agar) {
+rawCode = String(item.agar).trim();
+} else if (noUnik) {
+rawCode = noUnik;
+}
+
+const cleanCode = rawCode.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+if (cleanCode && !seen.has(cleanCode)) {
+seen.add(cleanCode);
+tags.push(cleanCode);
+}
+});
+
+return tags.length > 0 ? tags.join('+') : 'MEDIA';
+}
+
+function generateInokulasiBatchCode(mediaTag = 'MEDIA') {
+const now = new Date();
+const pad = n => String(n).padStart(2, '0');
+const ymd = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+const hms = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+const rand = Math.floor(100 + Math.random() * 900);
+const safeTag = String(mediaTag || 'MEDIA').replace(/[^a-zA-Z0-9+_-]/g, '').toUpperCase() || 'MEDIA';
+return `INOK-${ymd}-${hms}-${rand}-${safeTag}`;
+}
+
+function getCompletedInkubasiBatchSet() {
+const completed = new Set();
+if (Array.isArray(APP_STATE.completedInkubasiBatches)) {
+APP_STATE.completedInkubasiBatches.forEach(code => {
+if (code) completed.add(String(code).trim());
+});
+}
+if (Array.isArray(APP_STATE.listInkubasi)) {
+APP_STATE.listInkubasi.forEach(item => {
+if (item && item.batchCode) completed.add(String(item.batchCode).trim());
+});
+}
+return completed;
+}
+
+function renderInokulasiBatchDropdown() {
+const selectEl = document.getElementById('ink_kodeUnikInokulasi');
+if (!selectEl) return;
+
+const completedSet = getCompletedInkubasiBatchSet();
+const batches = Array.isArray(APP_STATE.inokulasiBatches)
+? APP_STATE.inokulasiBatches.filter(b => b && b.kodeUnik && !completedSet.has(String(b.kodeUnik).trim()))
+: [];
+
+const currentVal = selectEl.value;
+selectEl.innerHTML = `<option value="">-- Pilih Kode Unik Inokulasi --</option>`;
+
+batches.forEach(b => {
+const opt = document.createElement('option');
+opt.value = b.kodeUnik;
+const count = Array.isArray(b.komposits) ? b.komposits.length : 0;
+opt.textContent = `${b.kodeUnik} (${count} sampel)`;
+selectEl.appendChild(opt);
+});
+
+if (currentVal && batches.some(b => b.kodeUnik === currentVal)) {
+selectEl.value = currentVal;
+}
+}
+
+async function loadInokulasiBatches(showAlertOnEmpty = false) {
+if (!Array.isArray(APP_STATE.inokulasiBatches)) {
+APP_STATE.inokulasiBatches = [];
+}
+if (!Array.isArray(APP_STATE.completedInkubasiBatches)) {
+APP_STATE.completedInkubasiBatches = [];
+}
+
+const completedSet = getCompletedInkubasiBatchSet();
+const mergedMap = new Map();
+
+APP_STATE.inokulasiBatches.forEach(b => {
+if (b && b.kodeUnik && !completedSet.has(String(b.kodeUnik).trim())) {
+mergedMap.set(String(b.kodeUnik).trim(), {
+kodeUnik: String(b.kodeUnik).trim(),
+timestamp: b.timestamp || '',
+pic: b.pic || '',
+komposits: Array.isArray(b.komposits) ? [...new Set(b.komposits.map(k => String(k).trim()).filter(Boolean))] : []
+});
+}
+});
+
+if (CONFIG && CONFIG.GAS_URL) {
+try {
+const res = await fetch(`${CONFIG.GAS_URL}?action=getInokulasiBatches`);
+const data = await res.json();
+if (data && data.status === 'success' && Array.isArray(data.batches)) {
+data.batches.forEach(b => {
+const code = b && b.kodeUnik ? String(b.kodeUnik).trim() : '';
+if (!code || completedSet.has(code)) return;
+const komps = Array.isArray(b.komposits)
+? [...new Set(b.komposits.map(k => String(k).trim()).filter(Boolean))]
+: [];
+if (komps.length > 0) {
+mergedMap.set(code, {
+kodeUnik: code,
+timestamp: b.timestamp || '',
+pic: b.pic || '',
+komposits: komps
+});
+}
+});
+}
+} catch (err) {
+console.warn('Gagal memuat batch inokulasi dari server:', err);
+}
+}
+
+APP_STATE.inokulasiBatches = Array.from(mergedMap.values());
+if (typeof savePersistedState === 'function') {
+savePersistedState();
+}
+renderInokulasiBatchDropdown();
+
+if (showAlertOnEmpty && APP_STATE.inokulasiBatches.length === 0) {
+alert('Belum ada kode unik inokulasi yang siap diinkubasi.');
+}
 }
 
 // 7. Inokulasi (1 No Unik Pelarut, 1 Pengenceran, 5 Media Agar, Kode Komposit di-expand)
@@ -1814,7 +1636,10 @@ async function stopAndSaveInokulasi() {
     if (box) box.classList.remove('hidden');
   }
 }
-// 8. Inkubasi
+
+// ============================================================================
+// 8. INKUBASI
+// ============================================================================
 // 6. Inkubasi (3 Inkubator Independen + Auto-fill Dropdown)
 const INK_MULTI_STORAGE_KEY = 'rekaman_teknis_ink_multi_v1';
 const INK_CODES = ['IC002', 'IC003', 'IC004'];
@@ -2136,3 +1961,147 @@ setInterval(() => {
     renderInkubasiUI();
   }
 }, 1000);
+
+// ============================================================================
+// 9. BOOTSTRAP / DOMContentLoaded
+// ============================================================================
+// Inisialisasi 5 baris sampel komposit & sinkronisasi timer saat load/refresh
+window.addEventListener('DOMContentLoaded', () => {
+  const container = document.getElementById('ks_samplesContainer');
+  if (container && container.children.length === 0) {
+    for (let i = 1; i <= 5; i++) {
+      container.innerHTML += `
+        <div class="p-3 border rounded-lg bg-slate-50 grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-semibold" style="color: #0f172a !important;">Sampel ${i} (No Material)</label>
+            <div class="flex gap-1 mt-1">
+              <input type="text" id="ks_mat_${i}" name="x_ks_mat_${i}_310" maxlength="64" placeholder="Scan atau ketik no material..." class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold" style="color: #0f172a !important;">Hasil Timbang ${i} (ESP32)</label>
+            <div class="flex gap-1 mt-1">
+              <input type="number" step="0.01" id="ks_berat_${i}" name="x_ks_wt_${i}_320" placeholder="0.00" class="w-full mt-1 border rounded px-2 py-1.5 text-sm bg-white font-semibold" />
+            </div>
+          </div>
+        </div>`;
+    }
+  }
+
+  for (let i = 1; i <= 5; i++) {
+    const matEl = document.getElementById(`ks_mat_${i}`);
+    if (!matEl) continue;
+
+    matEl.setAttribute('maxlength', '64');
+
+    let isNormalizing = false;
+    let lockedToken = '';
+
+    const clampOnCommit = () => {
+      isNormalizing = true;
+      try {
+        const raw = String(matEl.value || '').replace(/[\r\n]+/g, ' ').trim();
+        const finalVal = raw ? extractSampleCode10or12(raw) : '';
+        matEl.value = finalVal;
+        lockedToken = finalVal;
+      } finally {
+        isNormalizing = false;
+      }
+    };
+
+    const syncHidInput = () => {
+      if (isNormalizing) return;
+      isNormalizing = true;
+      try {
+        const cleaned = String(matEl.value || '').replace(/[\r\n]+/g, ' ').replace(/^\s+/, '');
+        if (!cleaned) {
+          lockedToken = '';
+          matEl.value = '';
+          return;
+        }
+        if (/\s/.test(cleaned)) {
+          const extracted = extractSampleCode10or12(cleaned.split(/\s+/)[0]);
+          lockedToken = extracted;
+          if (matEl.value !== extracted) matEl.value = extracted;
+        }
+      } finally {
+        isNormalizing = false;
+      }
+    };
+
+    if (matEl.dataset.hidClampBound !== '1') {
+      matEl.dataset.hidClampBound = '1';
+
+      matEl.addEventListener('beforeinput', (e) => {
+        if (isNormalizing) return;
+        if (lockedToken && (e.inputType === 'insertText' || e.inputType === 'insertCompositionText')) {
+          if (String(matEl.value || '').trim().length > 0 && e.data && !/[\r\n]/.test(e.data)) {
+            e.preventDefault();
+          }
+        }
+      });
+
+      matEl.addEventListener('input', () => {
+        if (/[\r\n]/.test(matEl.value)) {
+          clampOnCommit();
+          return;
+        }
+        if (!String(matEl.value || '').trim()) {
+          lockedToken = '';
+        }
+        syncHidInput();
+      });
+
+      matEl.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+        isNormalizing = true;
+        try {
+          const finalVal = extractSampleCode10or12(text);
+          matEl.value = finalVal;
+          lockedToken = finalVal;
+        } finally {
+          isNormalizing = false;
+        }
+      });
+
+      matEl.addEventListener('blur', clampOnCommit);
+      matEl.addEventListener('focus', () => {
+        if (!String(matEl.value || '').trim()) lockedToken = '';
+      });
+    }
+
+    const focusBerat = () => {
+      const beratEl = document.getElementById(`ks_berat_${i}`);
+      requestAnimationFrame(() => {
+        beratEl?.focus();
+        beratEl?.select?.();
+      });
+    };
+
+    if (typeof bindHidCompositeEnter === 'function') {
+      bindHidCompositeEnter(`ks_mat_${i}`, () => {
+        clampOnCommit();
+        focusBerat();
+      });
+    } else if (matEl.dataset.hidFallbackBound !== '1') {
+      matEl.dataset.hidFallbackBound = '1';
+      matEl.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.keyCode !== 13) return;
+        e.preventDefault();
+        e.stopPropagation();
+        clampOnCommit();
+        focusBerat();
+      }, true);
+    }
+  }
+
+  if (typeof applyAntiAutofillAttributes === 'function') {
+    applyAntiAutofillAttributes();
+  }
+
+  _restoreSterilUnitsFromState();
+  renderInokulasiBatchDropdown();
+  renderAllTimers();
+  setInterval(renderAllTimers, 1000);
+});
