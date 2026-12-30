@@ -1838,8 +1838,9 @@ async function stopAndSaveInokulasi() {
   }
 }
 // 8. Inkubasi
-// 6. Inkubasi (Mode Batch Barengan)
-const INK_BATCH_STORAGE_KEY = 'rekaman_teknis_ink_batch_v1';
+// 6. Inkubasi (3 Inkubator Independen + Auto-fill Dropdown)
+const INK_MULTI_STORAGE_KEY = 'rekaman_teknis_ink_multi_v1';
+const INK_CODES = ['IN001', 'IN002', 'IN003'];
 
 function normalizeInkubasiCode(raw) {
   const val = String(raw || '').trim();
@@ -1850,7 +1851,7 @@ function normalizeInkubasiCode(raw) {
   return val.split(/\s+/)[0].toUpperCase();
 }
 
-function formatInkubasiBatchDuration(ms) {
+function formatInkubasiDuration(ms) {
   const safeMs = Number.isFinite(Number(ms)) && Number(ms) >= 0 ? Number(ms) : 0;
   const totalSec = Math.floor(safeMs / 1000);
   const h = Math.floor(totalSec / 3600);
@@ -1859,275 +1860,302 @@ function formatInkubasiBatchDuration(ms) {
   return h > 0 ? `${h}j ${m}m ${s}d` : `${m}m ${s}s`;
 }
 
-function ensureInkubasiBatchState() {
+function ensureInkubasiMultiState() {
   window.APP_STATE = window.APP_STATE || {};
   if (!Array.isArray(APP_STATE.listInkubasi)) {
     APP_STATE.listInkubasi = [];
   }
-  if (!APP_STATE.inkubasiBatch) {
-    APP_STATE.inkubasiBatch = {
-      running: false,
-      startTime: null,
-      elapsedBeforePause: 0,
-      kode: '',
-      suhu: ''
-    };
+  if (!APP_STATE.inkubatorTimers || typeof APP_STATE.inkubatorTimers !== 'object') {
+    APP_STATE.inkubatorTimers = {};
   }
+
+  INK_CODES.forEach(code => {
+    const cur = APP_STATE.inkubatorTimers[code] || {};
+    const start = Number(cur.startTime);
+    const elapsed = Number(cur.elapsedBeforePause);
+    APP_STATE.inkubatorTimers[code] = {
+      running: Boolean(cur.running) && Number.isFinite(start) && start > 0,
+      startTime: Number.isFinite(start) && start > 0 ? start : null,
+      elapsedBeforePause: Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : 0,
+      suhu: String(cur.suhu || '')
+    };
+  });
 }
 
-function saveInkubasiBatchState() {
+function saveInkubasiMultiState() {
   try {
-    const payload = {
-      listInkubasi: Array.isArray(window.APP_STATE?.listInkubasi)
-        ? window.APP_STATE.listInkubasi
-        : [],
-      inkubasiBatch: window.APP_STATE?.inkubasiBatch || {
-        running: false,
-        startTime: null,
-        elapsedBeforePause: 0,
-        kode: '',
-        suhu: ''
-      }
-    };
-    localStorage.setItem(INK_BATCH_STORAGE_KEY, JSON.stringify(payload));
+    ensureInkubasiMultiState();
+    localStorage.setItem(INK_MULTI_STORAGE_KEY, JSON.stringify({
+      listInkubasi: APP_STATE.listInkubasi,
+      inkubatorTimers: APP_STATE.inkubatorTimers
+    }));
   } catch (err) {
-    console.error('Gagal simpan batch Inkubasi:', err);
+    console.error('Gagal simpan state inkubasi:', err);
   }
 }
 
-function loadInkubasiBatchState() {
+function loadInkubasiMultiState() {
   try {
-    const raw = localStorage.getItem(INK_BATCH_STORAGE_KEY);
+    const raw = localStorage.getItem(INK_MULTI_STORAGE_KEY);
     if (!raw) return;
-
     const parsed = JSON.parse(raw);
-    window.APP_STATE = window.APP_STATE || {};
+    ensureInkubasiMultiState();
 
-    if (Array.isArray(parsed.listInkubasi) && parsed.listInkubasi.length > 0) {
+    if (Array.isArray(parsed.listInkubasi)) {
       APP_STATE.listInkubasi = parsed.listInkubasi;
     }
-
-    const b = parsed.inkubasiBatch;
-    if (b && typeof b === 'object') {
-      const start = Number(b.startTime);
-      const elapsed = Number(b.elapsedBeforePause);
-      APP_STATE.inkubasiBatch = {
-        running: Boolean(b.running) && Number.isFinite(start) && start > 0,
-        startTime: Number.isFinite(start) && start > 0 ? start : null,
-        elapsedBeforePause: Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : 0,
-        kode: String(b.kode || ''),
-        suhu: String(b.suhu || '')
-      };
+    if (parsed.inkubatorTimers && typeof parsed.inkubatorTimers === 'object') {
+      INK_CODES.forEach(code => {
+        const b = parsed.inkubatorTimers[code];
+        if (!b) return;
+        const start = Number(b.startTime);
+        const elapsed = Number(b.elapsedBeforePause);
+        APP_STATE.inkubatorTimers[code] = {
+          running: Boolean(b.running) && Number.isFinite(start) && start > 0,
+          startTime: Number.isFinite(start) && start > 0 ? start : null,
+          elapsedBeforePause: Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : 0,
+          suhu: String(b.suhu || '')
+        };
+      });
     }
   } catch (err) {
-    console.error('Gagal load batch Inkubasi:', err);
+    console.error('Gagal load state inkubasi:', err);
   }
 }
 
-function syncInkubasiBatchButton() {
-  const btn = document.querySelector('#page-inkubasi button[onclick*="startInkubasiBatch"]');
-  const batch = window.APP_STATE?.inkubasiBatch;
-  if (!btn || !batch) return;
-
-  if (batch.running) {
-    btn.textContent = '⏳ Inkubasi Berjalan';
-    btn.classList.remove('bg-[#2d275c]', 'hover:bg-[#3c3570]');
-    btn.classList.add('bg-emerald-700', 'cursor-default');
-  } else {
-    btn.textContent = '▶ Mulai Inkubasi Barengan';
-    btn.classList.remove('bg-emerald-700', 'cursor-default');
-    btn.classList.add('bg-[#2d275c]', 'hover:bg-[#3c3570]');
-  }
+function getInkubatorDurationMs(code, now = Date.now()) {
+  ensureInkubasiMultiState();
+  const t = APP_STATE.inkubatorTimers[code];
+  if (!t) return 0;
+  const base = Number.isFinite(Number(t.elapsedBeforePause)) ? Number(t.elapsedBeforePause) : 0;
+  const start = Number(t.startTime);
+  if (!t.running || !Number.isFinite(start) || start <= 0) return Math.max(0, base);
+  return Math.max(0, base + Math.max(0, now - start));
 }
 
-function addInkubasi() {
-  ensureInkubasiBatchState();
+// Klik dropdown Kode Unik -> langsung masuk ke tabel
+function applyInokulasiBatchToTable(kodeUnik) {
+  ensureInkubasiMultiState();
+  const selectEl = document.getElementById('ink_kodeUnikInokulasi');
+  const cleanCode = String(kodeUnik || '').trim();
+  if (!cleanCode) return;
 
-  const kodeEl = document.getElementById('ink_kode');
-  const suhuEl = document.getElementById('ink_suhu');
-  const kompositEl = document.getElementById('ink_komposit');
+  const kodeInk = INK_CODES.includes(document.getElementById('ink_kode')?.value)
+    ? document.getElementById('ink_kode').value
+    : 'IN001';
+  const suhuInk = String(document.getElementById('ink_suhu')?.value || '').trim();
 
-  const batch = APP_STATE.inkubasiBatch;
-  const kode = (kodeEl?.value || batch.kode || '').trim();
-  const suhu = (suhuEl?.value || batch.suhu || '').trim();
-  const komposit = normalizeInkubasiCode(kompositEl?.value);
-
-  if (!suhu || !komposit) {
-    return alert('Lengkapi Suhu Inkubator dan Kode Komposit!');
-  }
-
-  if (!batch.running && APP_STATE.listInkubasi.length === 0) {
-    batch.kode = kode;
-    batch.suhu = suhu;
-  }
-
-  const batchSelect = document.getElementById('ink_kodeUnikInokulasi');
-  const batchCode = batchSelect ? String(batchSelect.value || '').trim() : '';
-
-  const isDuplicate = APP_STATE.listInkubasi.some(
-    item => String(item.komposit || '').toUpperCase() === komposit
+  const batch = (APP_STATE.inokulasiBatches || []).find(
+    b => String(b.kodeUnik || '').trim() === cleanCode
   );
-  if (isDuplicate) {
-    return alert(`Kode Komposit "${komposit}" sudah ada di daftar inkubasi ini.`);
-  }
-
-  APP_STATE.listInkubasi.push({
-    kode: batch.kode || kode,
-    suhu: batch.suhu || suhu,
-    komposit,
-    batchCode
-  });
-
-  if (typeof savePersistedState === 'function') savePersistedState();
-  saveInkubasiBatchState();
-
-  if (kompositEl) kompositEl.value = '';
-
-  renderInkubasiBatchUI();
-  if (typeof renderAllTimers === 'function') renderAllTimers();
-}
-
-function startInkubasiBatch() {
-  ensureInkubasiBatchState();
-  if (APP_STATE.listInkubasi.length === 0) {
-    return alert('Tambahkan minimal 1 komposit dulu sebelum mulai inkubasi!');
-  }
-
-  const batch = APP_STATE.inkubasiBatch;
-  if (batch.running) {
-    syncInkubasiBatchButton();
+  if (!batch || !Array.isArray(batch.komposits) || batch.komposits.length === 0) {
+    if (selectEl) selectEl.value = '';
     return;
   }
 
-  const kode = document.getElementById('ink_kode')?.value?.trim() || batch.kode;
-  const suhu = document.getElementById('ink_suhu')?.value?.trim() || batch.suhu;
-  if (!suhu) return alert('Lengkapi Suhu Inkubator!');
+  const timerState = APP_STATE.inkubatorTimers[kodeInk];
+  if (suhuInk && !timerState.running) {
+    timerState.suhu = suhuInk;
+  }
 
-  batch.kode = kode;
-  batch.suhu = suhu;
-  batch.startTime = Date.now();
-  batch.running = true;
+  batch.komposits.forEach(komp => {
+    const cleanKomp = normalizeInkubasiCode(komp) || String(komp || '').trim();
+    if (!cleanKomp) return;
+    const exists = APP_STATE.listInkubasi.some(
+      row =>
+        String(row.komposit || '').toUpperCase() === cleanKomp.toUpperCase() &&
+        String(row.kode || '') === kodeInk &&
+        String(row.batchCode || '') === cleanCode
+    );
+    if (!exists) {
+      APP_STATE.listInkubasi.push({
+        kode: kodeInk,
+        suhu: timerState.suhu || suhuInk || '-',
+        komposit: cleanKomp,
+        batchCode: cleanCode
+      });
+    }
+  });
 
   if (typeof savePersistedState === 'function') savePersistedState();
-  saveInkubasiBatchState();
-  syncInkubasiBatchButton();
-  renderInkubasiBatchUI();
-  if (typeof renderAllTimers === 'function') renderAllTimers();
+  saveInkubasiMultiState();
+  renderInkubasiUI();
 }
 
-function getInkubasiBatchDurationMs(now = Date.now()) {
-  ensureInkubasiBatchState();
-  const batch = APP_STATE.inkubasiBatch;
-  const base = Number.isFinite(Number(batch.elapsedBeforePause)) ? Number(batch.elapsedBeforePause) : 0;
-  const start = Number(batch.startTime);
+function addInkubasi() {
+  ensureInkubasiMultiState();
+  const kode = INK_CODES.includes(document.getElementById('ink_kode')?.value)
+    ? document.getElementById('ink_kode').value
+    : 'IN001';
+  const suhuInput = String(document.getElementById('ink_suhu')?.value || '').trim();
+  const kompositEl = document.getElementById('ink_komposit');
+  const komposit = normalizeInkubasiCode(kompositEl?.value);
 
-  if (!batch.running || !Number.isFinite(start) || start <= 0) {
-    return Math.max(0, base);
+  const timerState = APP_STATE.inkubatorTimers[kode];
+  const suhu = suhuInput || timerState.suhu;
+  if (!suhu || !komposit) {
+    return alert('Lengkapi Suhu Inkubator dan Kode Komposit!');
+  }
+  if (!timerState.running) timerState.suhu = suhu;
+
+  const batchCode = String(document.getElementById('ink_kodeUnikInokulasi')?.value || '').trim();
+  const exists = APP_STATE.listInkubasi.some(
+    row => String(row.komposit || '').toUpperCase() === komposit && String(row.kode || '') === kode
+  );
+  if (exists) {
+    return alert(`Komposit "${komposit}" sudah ada di ${kode}.`);
   }
 
-  const diff = now - start;
-  return Math.max(0, base + (Number.isFinite(diff) ? diff : 0));
+  APP_STATE.listInkubasi.push({ kode, suhu, komposit, batchCode });
+
+  if (typeof savePersistedState === 'function') savePersistedState();
+  saveInkubasiMultiState();
+  if (kompositEl) kompositEl.value = '';
+  renderInkubasiUI();
 }
 
-function renderInkubasiBatchUI() {
-  ensureInkubasiBatchState();
-  const batch = APP_STATE.inkubasiBatch;
-  const list = Array.isArray(APP_STATE.listInkubasi) ? APP_STATE.listInkubasi : [];
-  const durasiText = formatInkubasiBatchDuration(getInkubasiBatchDurationMs());
-
-  const timerEl = document.getElementById('ink_batchTimerDisplay');
-  if (timerEl) timerEl.textContent = durasiText;
-
-  const tbody = document.getElementById('ink_tableBody');
-  if (tbody) {
-    const esc = typeof escapeHtml === 'function'
-      ? escapeHtml
-      : (s) => String(s ?? '').replace(/[&<>"']/g, m => ({
-          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[m]));
-
-    tbody.innerHTML = list.map(item => `
-      <tr>
-        <td class="p-2 border font-mono">${esc(item.komposit || '')}</td>
-        <td class="p-2 border text-center">${esc(batch.kode || item.kode || '-')}</td>
-        <td class="p-2 border text-center">${esc(batch.suhu || item.suhu || '-')}°C</td>
-        <td class="p-2 border text-center font-mono font-bold text-blue-700">${esc(durasiText)}</td>
-      </tr>
-    `).join('');
+function startInkubator(code) {
+  ensureInkubasiMultiState();
+  const items = APP_STATE.listInkubasi.filter(i => i.kode === code);
+  if (items.length === 0) {
+    return alert(`Belum ada komposit di ${code}.`);
   }
 
-  syncInkubasiBatchButton();
+  const t = APP_STATE.inkubatorTimers[code];
+  const suhuInput = String(document.getElementById('ink_suhu')?.value || '').trim();
+  const suhu = t.suhu || suhuInput;
+  if (!suhu) return alert(`Isi suhu untuk ${code} terlebih dahulu.`);
+
+  t.suhu = suhu;
+  items.forEach(i => { i.suhu = suhu; });
+
+  if (!t.running) {
+    t.startTime = Date.now();
+    t.running = true;
+  }
+
+  if (typeof savePersistedState === 'function') savePersistedState();
+  saveInkubasiMultiState();
+  renderInkubasiUI();
 }
 
-async function stopAndSaveInkubasi() {
-  ensureInkubasiBatchState();
-  if (!APP_STATE.listInkubasi || APP_STATE.listInkubasi.length === 0) {
-    return alert('Belum ada komposit di tabel!');
+async function stopAndSaveInkubator(code) {
+  ensureInkubasiMultiState();
+  const rowsToSave = APP_STATE.listInkubasi.filter(i => i.kode === code);
+  if (rowsToSave.length === 0) {
+    return alert(`Tidak ada data aktif di ${code} untuk disimpan.`);
   }
 
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
-  const batch = APP_STATE.inkubasiBatch;
-  const durasiText = formatInkubasiBatchDuration(getInkubasiBatchDurationMs(now));
+  const t = APP_STATE.inkubatorTimers[code];
+  const durasiText = formatInkubasiDuration(getInkubatorDurationMs(code, now));
 
-  const rows = APP_STATE.listInkubasi.map(i => [
+  const rows = rowsToSave.map(i => [
     ts,
-    APP_STATE.currentPIC,
-    batch.kode || i.kode,
-    batch.suhu || i.suhu,
+    APP_STATE.currentPIC || '-',
+    code,
+    t.suhu || i.suhu || '-',
     i.komposit,
     durasiText,
     i.batchCode || ''
   ]);
 
-  const finishedBatches = new Set(
-    APP_STATE.listInkubasi
-      .map(i => (i && i.batchCode ? String(i.batchCode).trim() : ''))
-      .filter(Boolean)
-  );
-
   if (await postToSheet('Inkubasi', rows)) {
-    if (!Array.isArray(APP_STATE.completedInkubasiBatches)) {
-      APP_STATE.completedInkubasiBatches = [];
-    }
-    finishedBatches.forEach(code => {
-      if (!APP_STATE.completedInkubasiBatches.includes(code)) {
-        APP_STATE.completedInkubasiBatches.push(code);
-      }
-    });
+    const finishedBatches = new Set(
+      rowsToSave.map(i => String(i.batchCode || '').trim()).filter(Boolean)
+    );
 
-    if (Array.isArray(APP_STATE.inokulasiBatches) && finishedBatches.size > 0) {
+    APP_STATE.listInkubasi = APP_STATE.listInkubasi.filter(i => i.kode !== code);
+
+    // Bersihkan batch inokulasi hanya jika semua item-nya sudah selesai diinkubasi
+    if (finishedBatches.size > 0 && Array.isArray(APP_STATE.inokulasiBatches)) {
+      const remainingBatches = new Set(
+        APP_STATE.listInkubasi.map(i => String(i.batchCode || '').trim()).filter(Boolean)
+      );
+      const completedNow = [...finishedBatches].filter(b => !remainingBatches.has(b));
+
+      APP_STATE.completedInkubasiBatches = Array.isArray(APP_STATE.completedInkubasiBatches)
+        ? APP_STATE.completedInkubasiBatches
+        : [];
+      completedNow.forEach(b => {
+        if (!APP_STATE.completedInkubasiBatches.includes(b)) {
+          APP_STATE.completedInkubasiBatches.push(b);
+        }
+      });
       APP_STATE.inokulasiBatches = APP_STATE.inokulasiBatches.filter(
-        b => !finishedBatches.has(String(b.kodeUnik || '').trim())
+        b => !completedNow.includes(String(b.kodeUnik || '').trim())
       );
     }
 
-    const inkBatchSelect = document.getElementById('ink_kodeUnikInokulasi');
-    if (inkBatchSelect) inkBatchSelect.value = '';
-
-    APP_STATE.listInkubasi = [];
-    APP_STATE.inkubasiBatch = {
+    // Reset hanya timer inkubator yang distop; 2 inkubator lain tetap jalan
+    APP_STATE.inkubatorTimers[code] = {
       running: false,
       startTime: null,
       elapsedBeforePause: 0,
-      kode: '',
       suhu: ''
     };
 
     if (typeof savePersistedState === 'function') savePersistedState();
-    localStorage.removeItem(INK_BATCH_STORAGE_KEY);
-    renderInkubasiBatchUI();
-    if (typeof renderAllTimers === 'function') renderAllTimers();
+    saveInkubasiMultiState();
+    renderInkubasiUI();
     if (typeof renderInokulasiBatchDropdown === 'function') renderInokulasiBatchDropdown();
   }
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    loadInkubasiBatchState();
-    renderInkubasiBatchUI();
-  });
-} else {
-  loadInkubasiBatchState();
-  renderInkubasiBatchUI();
+function renderInkubasiUI() {
+  ensureInkubasiMultiState();
+  const now = Date.now();
+
+  const controlsEl = document.getElementById('ink_incubatorControls');
+  if (controlsEl) {
+    controlsEl.innerHTML = INK_CODES.map(code => {
+      const t = APP_STATE.inkubatorTimers[code];
+      const count = APP_STATE.listInkubasi.filter(i => i.kode === code).length;
+      const durasi = formatInkubasiDuration(getInkubatorDurationMs(code, now));
+      return `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-[#2d275c]">${code}</span>
+            <span class="text-xs px-2 py-0.5 rounded-full ${t.running ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
+              ${t.running ? 'Berjalan' : 'Siap'} (${count})
+            </span>
+          </div>
+          <div class="text-xs text-slate-600">Suhu: <b>${t.suhu || '-'}°C</b> · Durasi: <b class="font-mono text-blue-700">${durasi}</b></div>
+          <div class="flex gap-2">
+            <button type="button" onclick="startInkubator('${code}')" class="flex-1 bg-[#2d275c] hover:bg-[#3c3570] text-white text-xs font-bold py-1.5 rounded-lg">
+              ${t.running ? '⏳ Jalan' : '▶ Mulai'}
+            </button>
+            <button type="button" onclick="stopAndSaveInkubator('${code}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-1.5 rounded-lg">
+              ■ Stop & Simpan
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const tbody = document.getElementById('ink_tableBody');
+  if (tbody) {
+    tbody.innerHTML = APP_STATE.listInkubasi.map(item => {
+      const durasi = formatInkubasiDuration(getInkubatorDurationMs(item.kode, now));
+      const suhu = APP_STATE.inkubatorTimers[item.kode]?.suhu || item.suhu || '-';
+      return `
+        <tr>
+          <td class="p-2 border font-mono">${item.komposit}</td>
+          <td class="p-2 border text-center font-bold">${item.kode}</td>
+          <td class="p-2 border text-center">${suhu}°C</td>
+          <td class="p-2 border text-center font-mono font-bold text-blue-700">${durasi}</td>
+        </tr>
+      `;
+    }).join('');
+  }
 }
+
+loadInkubasiMultiState();
+renderInkubasiUI();
+setInterval(() => {
+  if (Object.values(window.APP_STATE?.inkubatorTimers || {}).some(t => t.running)) {
+    renderInkubasiUI();
+  }
+}, 1000);
