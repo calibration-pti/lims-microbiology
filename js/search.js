@@ -222,7 +222,7 @@ const buildSheetFooter = (pageNum, totalPages = 2) => `
             </table>
           </div>
         </div>
-        <div class="a4-footer"></div>
+         ${buildSheetFooter(1, 2)}
       </div>
 
       <!-- HALAMAN 2: TRACEABILITY MEDIA -->
