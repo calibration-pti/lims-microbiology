@@ -29,7 +29,7 @@
 <div class="text-2xl sm:text-3xl font-extrabold leading-tight tracking-wide break-words">
 REKAMAN TEKNIS <span class="text-base sm:text-lg font-normal text-indigo-100">(Prototype)</span>
 </div>
-<div class="text-2xl sm:text-3xl font-extrabold text-[#f5d033] leading-tight mt-0.5 break-words">
+<div class="text-2xl sm:text-3xl font-extrabold text-[#ff9dac] leading-tight mt-0.5 break-words">
 Lab Microbiology
 </div>
 </div>
@@ -103,7 +103,7 @@ Masuk Sistem
 <div class="text-2xl sm:text-3xl font-extrabold leading-tight tracking-wide break-words">
 REKAMAN TEKNIS <span class="text-base sm:text-lg font-normal text-indigo-100">(Prototype)</span>
 </div>
-<div class="text-2xl sm:text-3xl font-extrabold text-[#f5d033] leading-tight mt-0.5 break-words">
+<div class="text-2xl sm:text-3xl font-extrabold text-[#ff9dac] leading-tight mt-0.5 break-words">
 Lab Microbiology
 </div>
 </div>
@@ -252,7 +252,7 @@ Keluar
         </div>
       </div>
 
-      <button type="button" onclick="addSterilisasiUnitItem()" class="btn-theme-yellow w-full py-2.5 text-sm sm:text-base font-bold">+ Tambah Alat</button>
+      <button type="button" onclick="addSterilisasiUnitItem()" class="btn-theme-pink w-full py-2.5 text-sm sm:text-base font-bold">+ Tambah Alat</button>
     </div>
 
     <div id="sa_unitControls" class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4"></div>
@@ -429,7 +429,7 @@ Keluar
     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
       <h2 class="text-xl sm:text-2xl font-extrabold text-[#2d275c]">Sterilisasi Media</h2>
       <div class="flex items-center gap-3">
-        <span class="text-xs sm:text-sm font-extrabold bg-[#2d275c] text-[#f5d033] px-3 py-1 rounded-lg">
+        <span class="text-xs sm:text-sm font-extrabold bg-[#2d275c] text-[#ff9dac] px-3 py-1 rounded-lg">
           Siklus: <span id="sm_batchTimerDisplay">00:00:00</span>
         </span>
         <span class="text-sm font-bold text-[#2d275c]">PIC: <span class="subpage-pic-name">-</span></span>
@@ -459,12 +459,12 @@ Keluar
         <label class="block text-xs font-bold mb-1">No Unik Media</label>
         <div class="flex gap-2">
           <input type="text" id="sm_noUnik" name="x_sm_uid_604" placeholder="Scan No Unik Media..." class="flex-1 px-3 py-2" />
-          <button type="button" onclick="openScanner('sm_noUnik', addSterilisasiMedia)" class="btn-theme-yellow px-3 py-2 text-xs sm:text-sm shrink-0">📷 Scan</button>
+          <button type="button" onclick="openScanner('sm_noUnik', addSterilisasiMedia)" class="btn-theme-pink px-3 py-2 text-xs sm:text-sm shrink-0">📷 Scan</button>
         </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <button type="button" onclick="addSterilisasiMedia()" class="btn-theme-yellow w-full py-2.5 text-sm sm:text-base">+ Masuk Batch Media</button>
+        <button type="button" onclick="addSterilisasiMedia()" class="btn-theme-pink w-full py-2.5 text-sm sm:text-base">+ Masuk Batch Media</button>
         <button type="button" onclick="startSterilisasiMediaBatch()" class="bg-[#2d275c] hover:bg-[#3c3570] text-white font-bold w-full py-2.5 rounded-xl text-sm sm:text-base">▶ Mulai Timer Barengan</button>
       </div>
     </div>
@@ -620,7 +620,7 @@ Keluar
         <input type="text" id="inok_komposit" name="x_inok_comp_804" placeholder="Scan / ketik Kode Komposit..." class="flex-1 px-3 py-2 text-sm" />
       </div>
     </div>
-    <button type="button" onclick="addInokulasi()" class="btn-theme-yellow w-full py-2.5 text-sm sm:text-base">+ Tambah</button>
+    <button type="button" onclick="addInokulasi()" class="btn-theme-pink w-full py-2.5 text-sm sm:text-base">+ Tambah</button>
   </div>
 </div>
 
@@ -685,7 +685,7 @@ Keluar
     <select id="ink_kodeUnikInokulasi" name="x_ink_batch_900" onchange="applyInokulasiBatchToTable(this.value)" class="flex-1 px-3 py-2 font-bold text-slate-900">
       <option value="">-- Pilih Kode Unik Inokulasi --</option>
     </select>
-    <button type="button" onclick="loadInokulasiBatches(true)" class="btn-theme-yellow px-3 py-2 text-xs sm:text-sm shrink-0">↻ Muat</button>
+    <button type="button" onclick="loadInokulasiBatches(true)" class="btn-theme-pink px-3 py-2 text-xs sm:text-sm shrink-0">↻ Muat</button>
   </div>
 </div>
   
@@ -693,7 +693,7 @@ Keluar
 <input type="text" id="ink_komposit" name="x_ink_comp_903" placeholder="Scan Kode Komposit..." class="flex-1 px-3 py-2" />
 </div>
 
-<button type="button" onclick="addInkubasi()" class="btn-theme-yellow w-full py-2.5 text-sm sm:text-base">+ Tambah</button>
+<button type="button" onclick="addInkubasi()" class="btn-theme-pink w-full py-2.5 text-sm sm:text-base">+ Tambah</button>
 </div>
 
 <!-- Kontrol timer & simpan terpisah per inkubator (IN001, IN002, IN003) -->
@@ -733,13 +733,13 @@ Keluar
 <label class="block text-xs font-bold mb-1">No. Material</label>
 <div class="flex gap-2">
 <input type="text" id="search_noMaterial" name="x_search_mat_1001" placeholder="Masukkan / scan No. Material..." class="flex-1 px-3 py-2" />
-<button type="button" onclick="openScanner('search_noMaterial', searchMaterialData)" class="btn-theme-yellow px-3.5 py-2 text-xs sm:text-sm shrink-0">📷</button>
+<button type="button" onclick="openScanner('search_noMaterial', searchMaterialData)" class="btn-theme-pink px-3.5 py-2 text-xs sm:text-sm shrink-0">📷</button>
 </div>
 </div>
           <button type="button" onclick="searchMaterialData()" class="btn-theme-green w-full py-2.5 text-sm sm:text-base">Cari Rekaman</button>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button type="button" onclick="searchMaterialData()" class="btn-theme-green w-full py-2.5 text-sm sm:text-base">Cari Rekaman</button>
-            <button type="button" id="btnDownloadPdfA4" onclick="downloadSearchReportPDF()" class="hidden btn-theme-yellow w-full py-2.5 text-sm sm:text-base">⬇ Download PDF A4</button>
+            <button type="button" id="btnDownloadPdfA4" onclick="downloadSearchReportPDF()" class="hidden btn-theme-pink w-full py-2.5 text-sm sm:text-base">⬇ Download PDF A4</button>
           </div>
 </div>
         <div id="searchResultContainer" class="a4-preview-wrapper"></div>
