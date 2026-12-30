@@ -1274,6 +1274,35 @@ async function saveKompositSampel() {
     }
   }
 }
+
+//Sub sampling
+async function saveSubSampling() {
+  const kodeEl = document.getElementById('ss_kodeKomposit');
+  const beratEl = document.getElementById('ss_berat');
+
+  const rawKode = String(kodeEl?.value || '').trim();
+  const kode = typeof extractSampleCode10or12 === 'function'
+    ? extractSampleCode10or12(rawKode)
+    : rawKode.split(/\s+/)[0].toUpperCase();
+
+  if (kodeEl && kode) kodeEl.value = kode;
+  if (!kode) return alert('Kode Komposit / No. Material Sub Sampling wajib diisi!');
+
+  const ts = new Date().toLocaleString('id-ID');
+  const pic = window.APP_STATE?.currentPIC || '-';
+  const berat = beratEl ? (beratEl.value || 0) : 0;
+
+  // Sesuaikan urutan kolom dengan header sheet Sub Sampling di GAS kamu
+  const rows = [[ts, pic, kode, berat]];
+
+  if (await postToSheet('Sub_Sampling', rows)) {
+    if (kodeEl) kodeEl.value = '';
+    if (beratEl) beratEl.value = '';
+    alert('Data Sub Sampling berhasil disimpan!');
+  }
+}
+window.saveSubSampling = saveSubSampling;
+
 // 3. Penimbangan Media
 async function savePenimbanganMedia() {
   const lot = document.getElementById('pm_lot').value.trim();
