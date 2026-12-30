@@ -931,15 +931,40 @@ return `
 }).join('');
 }
 
-const smBody = document.getElementById('sm_tableBody');
-if (smBody) {
-smBody.innerHTML = (APP_STATE.listSterilisasiMedia || []).map(item => `
-    <tr>
-      <td class="p-2 border font-mono">${item.noUnik}</td>
-      <td class="p-2 border text-center">${item.autoclave}</td>
-      <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
-      <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
-    </tr>`).join('');
+try {
+  const batch = window.APP_STATE?.sterilisasiMediaBatch;
+  const list = Array.isArray(window.APP_STATE?.listSterilisasiMedia)
+    ? window.APP_STATE.listSterilisasiMedia
+    : [];
+
+  const ms = typeof getSterilMediaBatchDurationMs === 'function'
+    ? getSterilMediaBatchDurationMs()
+    : 0;
+
+  const fmt = typeof formatMediaBatchDuration === 'function'
+    ? formatMediaBatchDuration(ms)
+    : `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`;
+
+  const timerEl = document.getElementById('sm_batchTimerDisplay');
+  if (timerEl) timerEl.textContent = fmt;
+
+  const smBody = document.getElementById('sm_tableBody');
+  if (smBody) {
+    smBody.innerHTML = list.map(item => `
+      <tr>
+        <td class="p-2 border font-mono">${escapeHtml(item.noUnik)}</td>
+        <td class="p-2 border text-center">${escapeHtml(batch?.autoclave || item.autoclave || '-')}</td>
+        <td class="p-2 border text-center">${escapeHtml(batch?.suhu || item.suhu || '-')}°C / ${escapeHtml(batch?.tekanan || item.tekanan || '-')}</td>
+        <td class="p-2 border text-center font-mono font-bold text-blue-700">${escapeHtml(fmt)}</td>
+      </tr>
+    `).join('');
+  }
+
+  if (typeof syncSterilMediaBatchButton === 'function') {
+    syncSterilMediaBatchButton();
+  }
+} catch (err) {
+  console.error('SM render error:', err);
 }
 
 const inokBody = document.getElementById('inok_tableBody');
