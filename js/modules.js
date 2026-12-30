@@ -1489,6 +1489,59 @@ function startSterilisasiMediaBatch() {
   renderAllTimers();
 }
 
+const SM_BATCH_STORAGE_KEY = 'rekaman_teknis_sm_batch_v1';
+
+function saveSterilMediaBatchState() {
+  try {
+    const payload = {
+      listSterilisasiMedia: Array.isArray(window.APP_STATE?.listSterilisasiMedia)
+        ? window.APP_STATE.listSterilisasiMedia
+        : [],
+      sterilisasiMediaBatch: window.APP_STATE?.sterilisasiMediaBatch || {
+        running: false,
+        startTime: null,
+        elapsedBeforePause: 0,
+        autoclave: '',
+        suhu: '',
+        tekanan: ''
+      }
+    };
+    localStorage.setItem(SM_BATCH_STORAGE_KEY, JSON.stringify(payload));
+  } catch (err) {
+    console.error('Gagal simpan batch Sterilisasi Media:', err);
+  }
+}
+
+function loadSterilMediaBatchState() {
+  try {
+    const raw = localStorage.getItem(SM_BATCH_STORAGE_KEY);
+    if (!raw) return;
+
+    const parsed = JSON.parse(raw);
+    window.APP_STATE = window.APP_STATE || {};
+
+    if (Array.isArray(parsed.listSterilisasiMedia) && parsed.listSterilisasiMedia.length > 0) {
+      APP_STATE.listSterilisasiMedia = parsed.listSterilisasiMedia;
+    }
+
+    const b = parsed.sterilisasiMediaBatch;
+    if (b && typeof b === 'object') {
+      const start = Number(b.startTime);
+      const elapsed = Number(b.elapsedBeforePause);
+      APP_STATE.sterilisasiMediaBatch = {
+        running: Boolean(b.running) && Number.isFinite(start) && start > 0,
+        startTime: Number.isFinite(start) && start > 0 ? start : null,
+        elapsedBeforePause: Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : 0,
+        autoclave: String(b.autoclave || ''),
+        suhu: String(b.suhu || ''),
+        tekanan: String(b.tekanan || '')
+      };
+    }
+  } catch (err) {
+    console.error('Gagal load batch Sterilisasi Media:', err);
+  }
+}
+
 function getSterilMediaBatchDurationMs(now = Date.now()) {
   ensureSterilMediaBatchState();
   const batch = APP_STATE.sterilisasiMediaBatch;
