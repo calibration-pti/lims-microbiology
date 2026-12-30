@@ -882,18 +882,7 @@ const box = document.getElementById('menuRunningBox');
 if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-function runQuickSearchMaterial() {
-const quickInput = document.getElementById('menuQuickSearchInput');
-const val = quickInput ? quickInput.value.trim() : '';
-if (!val) return alert('Masukkan atau scan No. Material terlebih dahulu!');
 
-showPage('pencarian');
-const targetInput = document.getElementById('search_noMaterial');
-if (targetInput) targetInput.value = val;
-if (typeof searchMaterialData === 'function') {
-searchMaterialData();
-}
-}
 //cek
 function renderAllTimers() {
 const now = Date.now();
