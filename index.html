@@ -797,8 +797,6 @@ Keluar
             <button type="button" id="btnDownloadPdfA4" onclick="downloadSearchReportPDF()" class="hidden btn-theme-yellow w-full py-2.5 text-sm sm:text-base">⬇ Download PDF A4</button>
           </div>
 </div>
-
-        <div id="searchResultContainer" class="space-y-4"></div>
         <div id="searchResultContainer" class="a4-preview-wrapper"></div>
 </div>
 
@@ -822,11 +820,114 @@ function applyAntiAutofillAttributes() {
   });
 }
 
+function initSearchHidFallback() {
+  const searchEl = document.getElementById('search_noMaterial');
+  if (!searchEl || searchEl.dataset.hidSearchBound === '1') return;
+
+  searchEl.dataset.hidSearchBound = '1';
+  searchEl.setAttribute('maxlength', '64');
+
+  let isNormalizing = false;
+  let lockedToken = '';
+  let enterSearchTimer = null;
+
+  const extractCode = (val) => {
+    if (typeof extractSampleCode10or12 === 'function') {
+      return extractSampleCode10or12(val);
+    }
+    const first = String(val || '').replace(/[\r\n]+/g, ' ').trim().split(/\s+/)[0] || '';
+    const alpha = first.replace(/[^A-Za-z0-9]/g, '');
+    const match = alpha.match(/^[A-Za-z0-9]{12}|^[A-Za-z0-9]{10}/);
+    return (match ? match[0] : first).toUpperCase();
+  };
+
+  const clampOnCommit = () => {
+    isNormalizing = true;
+    try {
+      const raw = String(searchEl.value || '').replace(/[\r\n]+/g, ' ').trim();
+      const finalVal = raw ? extractCode(raw) : '';
+      searchEl.value = finalVal;
+      lockedToken = finalVal;
+      return finalVal;
+    } finally {
+      isNormalizing = false;
+    }
+  };
+
+  const syncHidInput = () => {
+    if (isNormalizing) return;
+    isNormalizing = true;
+    try {
+      const cleaned = String(searchEl.value || '').replace(/[\r\n]+/g, ' ').replace(/^\s+/, '');
+      if (!cleaned) {
+        lockedToken = '';
+        searchEl.value = '';
+        return;
+      }
+      if (/\s/.test(cleaned)) {
+        const extracted = extractCode(cleaned.split(/\s+/)[0]);
+        lockedToken = extracted;
+        if (searchEl.value !== extracted) searchEl.value = extracted;
+      }
+    } finally {
+      isNormalizing = false;
+    }
+  };
+
+  searchEl.addEventListener('beforeinput', (e) => {
+    if (isNormalizing) return;
+    if (lockedToken && (e.inputType === 'insertText' || e.inputType === 'insertCompositionText')) {
+      if (String(searchEl.value || '').trim().length > 0 && e.data && !/[\r\n]/.test(e.data)) {
+        e.preventDefault();
+      }
+    }
+  });
+
+  searchEl.addEventListener('input', () => {
+    if (/[\r\n]/.test(searchEl.value)) {
+      clampOnCommit();
+      clearTimeout(enterSearchTimer);
+      enterSearchTimer = setTimeout(() => {
+        if (typeof searchMaterialData === 'function') searchMaterialData();
+      }, 50);
+      return;
+    }
+    if (!String(searchEl.value || '').trim()) lockedToken = '';
+    syncHidInput();
+  });
+
+  searchEl.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+    isNormalizing = true;
+    try {
+      const finalVal = extractCode(text);
+      searchEl.value = finalVal;
+      lockedToken = finalVal;
+    } finally {
+      isNormalizing = false;
+    }
+  });
+
+  searchEl.addEventListener('blur', clampOnCommit);
+  searchEl.addEventListener('focus', () => {
+    if (!String(searchEl.value || '').trim()) lockedToken = '';
+  });
+
+  searchEl.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.keyCode !== 13) return;
+    e.preventDefault();
+    const code = clampOnCommit();
+    if (code && typeof searchMaterialData === 'function') searchMaterialData();
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   applyAntiAutofillAttributes();
   if (typeof bindSearchHidInput === 'function') {
     bindSearchHidInput();
   }
+  initSearchHidFallback();
 });
 </script>
 
