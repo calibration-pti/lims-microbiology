@@ -114,6 +114,26 @@ function renderA4Report(noMaterial, data) {
   // 5. Traceability Media (bisa berupa array data.mediaTrace atau objek map berdasarkan No Unik Media)
   const mediaBlocks = buildTraceabilityMediaBlocks(data, inokulasiList);
 
+  const currentPic = window.APP_STATE?.currentPIC || window.currentUser?.name || '-';
+const initialDownloadedAt = new Date().toLocaleString('id-ID', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit'
+});
+
+const buildSheetFooter = (pageNum, totalPages = 2) => `
+  <div class="a4-footer" style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:0 24px 12px;">
+    <span class="a4-footer-meta" style="position:relative;z-index:1;font-size:10px;font-weight:600;color:#ffffff;line-height:1.3;opacity:0.95;">
+      Diunduh: ${escapeHtml(initialDownloadedAt)} &bull; PIC: ${escapeHtml(currentPic)}
+    </span>
+    <span style="position:relative;z-index:1;font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.3px;white-space:nowrap;">
+      Hal ${pageNum} / ${totalPages}
+    </span>
+  </div>
+`;
+
  const headerHtml = `
     <div class="a4-header">
       <div>
@@ -214,7 +234,7 @@ function renderA4Report(noMaterial, data) {
             ${mediaBlocks}
           </div>
         </div>
-        <div class="a4-footer"></div>
+        ${buildSheetFooter(2, 2)}
       </div>
     </div>
   `;
@@ -377,6 +397,24 @@ async function downloadSearchReportPDF() {
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
       pagebreak: { mode: ['avoid-all'] }
     };
+
+const downloadTime = new Date().toLocaleString('id-ID', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit'
+});
+const downloaderPic =
+  window.APP_STATE?.currentPIC ||
+  document.querySelector('.subpage-pic-name')?.textContent?.trim() ||
+  '-';
+
+const prevMetas = Array.from(wrapper.querySelectorAll('.a4-footer-meta')).map(el => {
+  const prev = el.textContent;
+  el.textContent = `Diunduh: ${downloadTime} • PIC: ${downloaderPic}`;
+  return prev;
+});
 
     const worker = html2pdf().set(opt);
     let pdfDoc = null;
