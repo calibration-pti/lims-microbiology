@@ -561,39 +561,54 @@ function startSterilisasiUnit(code) {
 async function stopAndSaveSterilisasiUnit(code) {
   ensureSterilUnifiedState();
   const sess = APP_STATE._saUnified[code];
-  if (!sess || !sess.active.length) {
+  if (!sess || !Array.isArray(sess.active) || sess.active.length === 0) {
     return alert(`Belum ada alat yang berjalan di ${code}!`);
   }
 
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
   const mode = isOvenUnit(code) ? 'oven' : 'autoclave';
+
+  const normalizedList = sess.active.map(it => ({
+    ...it,
+    autoclave: mode === 'autoclave' ? (it.autoclave || code) : '-',
+    oven: mode === 'oven' ? (it.oven || code) : '-',
+    startTime: Number(it.startTime) || now
+  }));
+
   const { rows, generatedCodes } = buildRowsGroupedByTool(
-    sess.active,
+    normalizedList,
     mode,
     now,
     ts,
     APP_STATE.currentPIC || '-'
   );
 
-  if (await postToSheet('Sterilisasi_Alat', rows)) {
-    const batchInfo = {
-      kodeBatch: generatedCodes.join(' | '),
-      timestamp: ts,
-      pic: APP_STATE.currentPIC || '-'
-    };
-    sess.lastBatch = batchInfo;
-    if (mode === 'oven') APP_STATE.lastOvenBatch = batchInfo;
-    else APP_STATE.lastAutoclaveBatch = batchInfo;
-
-    sess.active = [];
-    sess.isRunning = false;
-
-    syncSterilUnifiedLists();
-    saveSterilUnifiedState();
-    renderSterilUnifiedUI();
-    if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
+  const ok = await postToSheet('Sterilisasi_Alat', rows);
+  if (!ok) {
+    console.warn(`[SA ${code}] Gagal simpan ke sheet. Generated codes:`, generatedCodes);
+    return;
   }
+
+  const batchInfo = {
+    kodeBatch: generatedCodes.join(' | '),
+    timestamp: ts,
+    pic: APP_STATE.currentPIC || '-'
+  };
+
+  sess.lastBatch = batchInfo;
+  if (mode === 'oven') APP_STATE.lastOvenBatch = batchInfo;
+  else APP_STATE.lastAutoclaveBatch = batchInfo;
+
+  sess.active = [];
+  sess.isRunning = false;
+
+  syncSterilUnifiedLists();
+  saveSterilUnifiedState();
+  renderSterilUnifiedUI();
+  if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
+
+  alert(`Tersimpan (${code}). No. Unik: ${batchInfo.kodeBatch}`);
 }
 
 function renderSterilUnifiedUI() {
