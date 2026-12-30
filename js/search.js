@@ -126,7 +126,7 @@ const initialDownloadedAt = new Date().toLocaleString('id-ID', {
 const buildSheetFooter = (pageNum, totalPages = 2) => `
   <div class="a4-footer" style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:0 24px 12px;">
     <span class="a4-footer-meta" style="position:relative;z-index:1;font-size:10px;font-weight:600;color:#ffffff;line-height:1.3;opacity:0.95;">
-      Diunduh: ${escapeHtml(initialDownloadedAt)} &bull; PIC: ${escapeHtml(currentPic)}
+      Diunduh: ${escapeHtml(initialDownloadedAt)} &bull; ${escapeHtml(currentPic)}
     </span>
     <span style="position:relative;z-index:1;font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.3px;white-space:nowrap;">
       Hal ${pageNum} / ${totalPages}
