@@ -114,98 +114,108 @@ function renderA4Report(noMaterial, data) {
   // 5. Traceability Media (bisa berupa array data.mediaTrace atau objek map berdasarkan No Unik Media)
   const mediaBlocks = buildTraceabilityMediaBlocks(data, inokulasiList);
 
-  container.innerHTML = `
-    <div id="a4ReportSheet" class="a4-sheet">
+ const headerHtml = `
+    <div class="a4-header">
       <div>
-        <!-- HEADER UNGU A4 -->
-        <div class="a4-header">
-          <div>
-            <div style="font-size:22px;font-weight:900;letter-spacing:0.5px;line-height:1.15;">REKAMAN TEKNIS</div>
-            <div style="font-size:21px;font-weight:900;color:#f5d033;line-height:1.15;">Lab Mikrobiologi</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:18px;font-weight:800;line-height:1.2;">No. Material</div>
-            <div style="font-size:20px;font-weight:900;color:#f5d033;line-height:1.2;">${escapeHtml(noMaterial)}</div>
+        <div style="font-size:22px;font-weight:900;letter-spacing:0.5px;line-height:1.15;">REKAMAN TEKNIS</div>
+        <div style="font-size:21px;font-weight:900;color:#f5d033;line-height:1.15;">Lab Mikrobiologi</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:18px;font-weight:800;line-height:1.2;">No. Material</div>
+        <div style="font-size:20px;font-weight:900;color:#f5d033;line-height:1.2;">${escapeHtml(noMaterial)}</div>
+      </div>
+    </div>
+  `;
+
+  container.innerHTML = `
+    <div id="a4ReportSheet" style="display:flex;flex-direction:column;gap:24px;">
+      <!-- HALAMAN 1 -->
+      <div class="a4-sheet">
+        <div>
+          ${headerHtml}
+          <div class="a4-body">
+            <!-- Komposit sampel -->
+            <div class="a4-section-title">Komposit sampel</div>
+            <table class="a4-table" style="margin-bottom:16px;">
+              <thead>
+                <tr>
+                  <th>Kode komposit</th>
+                  <th>Hasil timbang (g)</th>
+                  <th>PIC</th>
+                  <th>Tanggal &amp; waktu</th>
+                </tr>
+              </thead>
+              <tbody>${kompositRows}</tbody>
+            </table>
+
+            <!-- Sub-sampling -->
+            <div class="a4-section-title">Sub-sampling</div>
+            <table class="a4-table" style="margin-bottom:16px;">
+              <thead>
+                <tr>
+                  <th>Kode komposit</th>
+                  <th>Hasil timbang (g)</th>
+                  <th>PIC</th>
+                  <th>Tanggal &amp; waktu</th>
+                </tr>
+              </thead>
+              <tbody>${subSamplingRows}</tbody>
+            </table>
+
+            <!-- Inokulasi -->
+            <div class="a4-section-title">Inokulasi</div>
+            <table class="a4-table">
+              <thead>
+                <tr>
+                  <th>Media pelarut</th>
+                  <th>Pengenceran</th>
+                  <th>Media agar</th>
+                  <th>Durasi</th>
+                  <th>PIC</th>
+                </tr>
+              </thead>
+              <tbody>${inokulasiRows}</tbody>
+            </table>
+
+            <table class="a4-subdate-table">
+              <thead>
+                <tr><th>Tanggal &amp; waktu</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>${inokulasiDateText}</td></tr>
+              </tbody>
+            </table>
+
+            <!-- Inkubasi -->
+            <div class="a4-section-title">Inkubasi</div>
+            <table class="a4-table" style="margin-bottom:22px;">
+              <thead>
+                <tr>
+                  <th>Inkubator</th>
+                  <th>Suhu</th>
+                  <th>Durasi</th>
+                  <th>PIC</th>
+                  <th>Tanggal &amp; waktu</th>
+                </tr>
+              </thead>
+              <tbody>${inkubasiRows}</tbody>
+            </table>
           </div>
         </div>
-
-        <!-- ISI DOKUMEN -->
-        <div class="a4-body">
-          <!-- Komposit sampel -->
-          <div class="a4-section-title">Komposit sampel</div>
-          <table class="a4-table" style="margin-bottom:16px;">
-            <thead>
-              <tr>
-                <th>Kode komposit</th>
-                <th>Hasil timbang (g)</th>
-                <th>PIC</th>
-                <th>Tanggal &amp; waktu</th>
-              </tr>
-            </thead>
-            <tbody>${kompositRows}</tbody>
-          </table>
-
-          <!-- Sub-sampling -->
-          <div class="a4-section-title">Sub-sampling</div>
-          <table class="a4-table" style="margin-bottom:16px;">
-            <thead>
-              <tr>
-                <th>Kode komposit</th>
-                <th>Hasil timbang (g)</th>
-                <th>PIC</th>
-                <th>Tanggal &amp; waktu</th>
-              </tr>
-            </thead>
-            <tbody>${subSamplingRows}</tbody>
-          </table>
-
-          <!-- Inokulasi -->
-          <div class="a4-section-title">Inokulasi</div>
-          <table class="a4-table">
-            <thead>
-              <tr>
-                <th>Media pelarut</th>
-                <th>Pengenceran</th>
-                <th>Media agar</th>
-                <th>Durasi</th>
-                <th>PIC</th>
-              </tr>
-            </thead>
-            <tbody>${inokulasiRows}</tbody>
-          </table>
-
-          <table class="a4-subdate-table">
-            <thead>
-              <tr><th>Tanggal &amp; waktu</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>${inokulasiDateText}</td></tr>
-            </tbody>
-          </table>
-
-          <!-- Inkubasi -->
-          <div class="a4-section-title">Inkubasi</div>
-          <table class="a4-table" style="margin-bottom:22px;">
-            <thead>
-              <tr>
-                <th>Inkubator</th>
-                <th>Suhu</th>
-                <th>Durasi</th>
-                <th>PIC</th>
-                <th>Tanggal &amp; waktu</th>
-              </tr>
-            </thead>
-            <tbody>${inkubasiRows}</tbody>
-          </table>
-
-          <!-- Traceability Media -->
-          <div class="a4-section-title" style="font-size:16px;margin-bottom:10px;">Traceability Media</div>
-          ${mediaBlocks}
-        </div>
+        <div class="a4-footer"></div>
       </div>
 
-      <!-- FOOTER LENGKUNG UNGU -->
-      <div class="a4-footer"></div>
+      <!-- HALAMAN 2: TRACEABILITY MEDIA -->
+      <div class="a4-sheet" style="page-break-before: always; break-before: page;">
+        <div>
+          ${headerHtml}
+          <div class="a4-body">
+            <div class="a4-section-title" style="font-size:16px;margin-bottom:10px;">Traceability Media</div>
+            ${mediaBlocks}
+          </div>
+        </div>
+        <div class="a4-footer"></div>
+      </div>
     </div>
   `;
 }
