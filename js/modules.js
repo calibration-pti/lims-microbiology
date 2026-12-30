@@ -585,7 +585,9 @@ async function stopAndSaveSterilisasiUnit(code) {
     APP_STATE.currentPIC || '-'
   );
 
+  console.log('[SA DEBUG] before postToSheet', { unitCode, rows, generatedCodes });
   const ok = await postToSheet('Sterilisasi_Alat', rows);
+  console.log('[SA DEBUG] after postToSheet', { unitCode, ok });
   if (!ok) return;
 
   const batchInfo = {
@@ -598,26 +600,13 @@ async function stopAndSaveSterilisasiUnit(code) {
   if (mode === 'oven') APP_STATE.lastOvenBatch = batchInfo;
   else APP_STATE.lastAutoclaveBatch = batchInfo;
 
-  // Kosongkan total state unit ini
   sess.active = [];
   sess.draft = [];
   sess.isRunning = false;
 
-  // Bersihkan juga list global sesuai unit yang baru di-stop
-  if (mode === 'oven' && Array.isArray(APP_STATE.listSterilisasiOven)) {
-    APP_STATE.listSterilisasiOven = APP_STATE.listSterilisasiOven.filter(
-      it => String(it?.oven || '').trim().toUpperCase() !== unitCode
-    );
-  } else if (Array.isArray(APP_STATE.listSterilisasiAlat)) {
-    APP_STATE.listSterilisasiAlat = APP_STATE.listSterilisasiAlat.filter(
-      it => String(it?.autoclave || '').trim().toUpperCase() !== unitCode
-    );
-  }
-
   syncSterilUnifiedLists();
   saveSterilUnifiedState();
 
-  // Paksa kosongkan tbody dulu kalau ada sisa render lama
   const tbody = document.getElementById('sa_tableBody');
   if (tbody) tbody.innerHTML = '';
 
