@@ -560,19 +560,20 @@ function startSterilisasiUnit(code) {
 
 async function stopAndSaveSterilisasiUnit(code) {
   ensureSterilUnifiedState();
-  const sess = APP_STATE._saUnified[code];
+  const unitCode = String(code || '').trim().toUpperCase();
+  const sess = APP_STATE._saUnified[unitCode];
   if (!sess || !Array.isArray(sess.active) || sess.active.length === 0) {
-    return alert(`Belum ada alat yang berjalan di ${code}!`);
+    return alert(`Belum ada alat yang berjalan di ${unitCode}!`);
   }
 
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
-  const mode = isOvenUnit(code) ? 'oven' : 'autoclave';
+  const mode = isOvenUnit(unitCode) ? 'oven' : 'autoclave';
 
   const normalizedList = sess.active.map(it => ({
     ...it,
-    autoclave: mode === 'autoclave' ? (it.autoclave || code) : '-',
-    oven: mode === 'oven' ? (it.oven || code) : '-',
+    autoclave: mode === 'autoclave' ? (it.autoclave || unitCode) : '-',
+    oven: mode === 'oven' ? (it.oven || unitCode) : '-',
     startTime: Number(it.startTime) || now
   }));
 
@@ -585,10 +586,7 @@ async function stopAndSaveSterilisasiUnit(code) {
   );
 
   const ok = await postToSheet('Sterilisasi_Alat', rows);
-  if (!ok) {
-    console.warn(`[SA ${code}] Gagal simpan ke sheet. Generated codes:`, generatedCodes);
-    return;
-  }
+  if (!ok) return;
 
   const batchInfo = {
     kodeBatch: generatedCodes.join(' | '),
@@ -600,15 +598,31 @@ async function stopAndSaveSterilisasiUnit(code) {
   if (mode === 'oven') APP_STATE.lastOvenBatch = batchInfo;
   else APP_STATE.lastAutoclaveBatch = batchInfo;
 
+  // Kosongkan total state unit ini
   sess.active = [];
+  sess.draft = [];
   sess.isRunning = false;
+
+  // Bersihkan juga list global sesuai unit yang baru di-stop
+  if (mode === 'oven' && Array.isArray(APP_STATE.listSterilisasiOven)) {
+    APP_STATE.listSterilisasiOven = APP_STATE.listSterilisasiOven.filter(
+      it => String(it?.oven || '').trim().toUpperCase() !== unitCode
+    );
+  } else if (Array.isArray(APP_STATE.listSterilisasiAlat)) {
+    APP_STATE.listSterilisasiAlat = APP_STATE.listSterilisasiAlat.filter(
+      it => String(it?.autoclave || '').trim().toUpperCase() !== unitCode
+    );
+  }
 
   syncSterilUnifiedLists();
   saveSterilUnifiedState();
+
+  // Paksa kosongkan tbody dulu kalau ada sisa render lama
+  const tbody = document.getElementById('sa_tableBody');
+  if (tbody) tbody.innerHTML = '';
+
   renderSterilUnifiedUI();
   if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
-
-  alert(`Tersimpan (${code}). No. Unik: ${batchInfo.kodeBatch}`);
 }
 
 function renderSterilUnifiedUI() {
