@@ -333,6 +333,7 @@ function renderAllTimers() {
 // ============================================================================
 // Sterilisasi alat kode batch
 // ============================================================================
+/// ============================================================================
 // 1. STERILISASI ALAT (TERPADU: AC003, AC004, OV002)
 // ============================================================================
 function sanitizeCodePart(val, fallback = 'ITEM') {
@@ -585,9 +586,7 @@ async function stopAndSaveSterilisasiUnit(code) {
     APP_STATE.currentPIC || '-'
   );
 
-  console.log('[SA DEBUG] before postToSheet', { unitCode, rows, generatedCodes });
   const ok = await postToSheet('Sterilisasi_Alat', rows);
-  console.log('[SA DEBUG] after postToSheet', { unitCode, ok });
   if (!ok) return;
 
   try {
@@ -604,25 +603,45 @@ async function stopAndSaveSterilisasiUnit(code) {
     sess.active = [];
     sess.draft = [];
     sess.isRunning = false;
-    console.log('[SA DEBUG] state cleared', unitCode, APP_STATE._saUnified[unitCode]);
 
-    if (typeof syncSterilUnifiedLists === 'function') syncSterilUnifiedLists();
+    if (mode === 'oven' && Array.isArray(APP_STATE.listSterilisasiOven)) {
+      APP_STATE.listSterilisasiOven = APP_STATE.listSterilisasiOven.filter(
+        it => String(it?.oven || '').trim().toUpperCase() !== unitCode
+      );
+    } else if (Array.isArray(APP_STATE.listSterilisasiAlat)) {
+      APP_STATE.listSterilisasiAlat = APP_STATE.listSterilisasiAlat.filter(
+        it => String(it?.autoclave || '').trim().toUpperCase() !== unitCode
+      );
+    }
+
     if (typeof saveSterilUnifiedState === 'function') saveSterilUnifiedState();
 
     const tbody = document.getElementById('sa_tableBody');
     if (tbody) tbody.innerHTML = '';
 
     if (typeof renderSterilUnifiedUI === 'function') renderSterilUnifiedUI();
-    if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
+
+    try {
+      if (typeof syncSterilUnifiedLists === 'function') syncSterilUnifiedLists();
+    } catch (e) {
+      console.error('[SA] syncSterilUnifiedLists error:', e);
+    }
+
+    try {
+      if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
+    } catch (e) {
+      console.error('[SA] updateMenuDashboard error:', e);
+    }
+
+    alert(`Tersimpan (${unitCode}). No. Unik: ${batchInfo.kodeBatch}`);
   } catch (err) {
-    console.error('[SA DEBUG] error after save:', err);
+    console.error('[SA] error after save:', err);
   }
 }
 
 function renderSterilUnifiedUI() {
   ensureSterilUnifiedState();
   const now = Date.now();
-  const selectedCode = String(document.getElementById('sa_unit')?.value || 'AC003').toUpperCase();
 
   const controlsEl = document.getElementById('sa_unitControls');
   if (controlsEl) {
@@ -665,7 +684,7 @@ function renderSterilUnifiedUI() {
     }).join('');
   }
 
-const tbody = document.getElementById('sa_tableBody');
+  const tbody = document.getElementById('sa_tableBody');
   if (tbody) {
     const allRows = [];
 
