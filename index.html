@@ -924,10 +924,9 @@ function initSearchHidFallback() {
 
 document.addEventListener('DOMContentLoaded', () => {
   applyAntiAutofillAttributes();
-  if (typeof bindSearchHidInput === 'function') {
-    bindSearchHidInput();
-  }
-  initSearchHidFallback();
+  if (typeof bindSearchHidInput === 'function') bindSearchHidInput();
+  if (typeof initSearchHidFallback === 'function') initSearchHidFallback();
+  if (typeof initQuickSearchHid === 'function') initQuickSearchHid();
 });
 </script>
 
