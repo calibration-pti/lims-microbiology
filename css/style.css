@@ -48,7 +48,7 @@ body {
   border-radius: 14px;
 }
 
-.btn-theme-yellow {
+.btn-theme-pink {
   background-color: #ff9dac;
   color: #222052;
   font-weight: 800;
@@ -56,11 +56,11 @@ body {
   transition: filter 0.15s ease, transform 0.1s ease;
 }
 
-.btn-theme-yellow:hover {
+.btn-theme-pink:hover {
   filter: brightness(0.97);
 }
 
-.btn-theme-yellow:active {
+.btn-theme-pink:active {
   transform: scale(0.99);
 }
 
