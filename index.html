@@ -220,10 +220,9 @@ Keluar
         <div>
           <label class="block text-xs font-bold mb-1">Kode Autoclave</label>
           <select id="sa_autoclave" name="x_sa_ac_201" onchange="syncSterilAlatButtons(); renderAllTimers(); renderSterilAlatBatchInfo();" class="w-full px-3 py-2 font-bold">
-            <option value="AC001">AC001</option>
-            <option value="AC002">AC002</option>
-            <option value="AC003">AC003</option>
-          </select>
+            <option value="AC001">AC004</option>
+            <option value="AC002">AC005</option>
+         </select>
         </div>
         <div>
           <label class="block text-xs font-bold mb-1">Suhu (°C)</label>
@@ -291,7 +290,6 @@ Keluar
         <div>
           <label class="block text-xs font-bold mb-1">Kode Oven</label>
           <select id="ov_kode" name="x_ov_code_211" onchange="syncSterilAlatButtons(); renderAllTimers(); renderSterilAlatBatchInfo();" class="w-full px-3 py-2 font-bold">
-            <option value="OV001">OV001</option>
             <option value="OV002">OV002</option>
           </select>
         </div>
@@ -514,8 +512,8 @@ Keluar
         <div>
           <label class="block text-xs font-bold mb-1">Kode Autoclave</label>
           <select id="sm_autoclave" name="x_sm_ac_601" class="w-full px-3 py-2 font-bold">
-            <option value="AC001">AC001</option>
-            <option value="AC002">AC002</option>
+            <option value="AC001">AC004</option>
+            <option value="AC002">AC005</option>
           </select>
         </div>
         <div>
@@ -741,9 +739,9 @@ Keluar
 <div>
 <label class="block text-xs font-bold mb-1">Kode Inkubator</label>
 <select id="ink_kode" name="x_ink_code_901" class="w-full px-3 py-2 font-bold">
-<option value="IN001">IN001</option>
-<option value="IN002">IN002</option>
-<option value="IN003">IN003</option>
+<option value="IC002">IC002</option>
+<option value="IC003">IC003</option>
+<option value="IC004">IC004</option>
 </select>
 </div>
 <div>
@@ -764,7 +762,6 @@ Keluar
   
 <div class="flex gap-2">
 <input type="text" id="ink_komposit" name="x_ink_comp_903" placeholder="Scan Kode Komposit..." class="flex-1 px-3 py-2" />
-<button type="button" onclick="openScanner('ink_komposit', addInkubasi, true)" class="btn-theme-yellow px-3.5 py-2 text-xs sm:text-sm shrink-0">📷 Scan</button>
 </div>
 
 <button type="button" onclick="addInkubasi()" class="btn-theme-yellow w-full py-2.5 text-sm sm:text-base">+ Tambah</button>
