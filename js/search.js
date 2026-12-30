@@ -346,3 +346,125 @@ function downloadSearchReportPDF() {
       if (btnPdf) btnPdf.innerText = '⬇ Download PDF A4';
     });
 }
+
+function runQuickSearchMaterial() {
+  const quickEl = document.getElementById('menuQuickSearchInput');
+  const raw = String(quickEl?.value || '').trim();
+  const code = typeof extractSampleCode10or12 === 'function'
+    ? extractSampleCode10or12(raw)
+    : raw.split(/\s+/)[0].toUpperCase();
+
+  if (quickEl) quickEl.value = code;
+  if (!code) return alert('Masukkan atau scan No. Material terlebih dahulu!');
+
+  const searchEl = document.getElementById('search_noMaterial');
+  if (searchEl) searchEl.value = code;
+
+  if (typeof showPage === 'function') showPage('pencarian');
+  if (typeof searchMaterialData === 'function') searchMaterialData();
+}
+
+function initQuickSearchHid() {
+  const quickEl = document.getElementById('menuQuickSearchInput');
+  if (!quickEl || quickEl.dataset.hidQuickBound === '1') return;
+
+  quickEl.dataset.hidQuickBound = '1';
+  quickEl.setAttribute('maxlength', '64');
+
+  let isNormalizing = false;
+  let lockedToken = '';
+  let enterTimer = null;
+
+  const extractCode = (val) => {
+    if (typeof extractSampleCode10or12 === 'function') {
+      return extractSampleCode10or12(val);
+    }
+    const first = String(val || '').replace(/[\r\n]+/g, ' ').trim().split(/\s+/)[0] || '';
+    const alpha = first.replace(/[^A-Za-z0-9]/g, '');
+    const match = alpha.match(/^[A-Za-z0-9]{12}|^[A-Za-z0-9]{10}/);
+    return (match ? match[0] : first).toUpperCase();
+  };
+
+  const clampOnCommit = () => {
+    isNormalizing = true;
+    try {
+      const raw = String(quickEl.value || '').replace(/[\r\n]+/g, ' ').trim();
+      const finalVal = raw ? extractCode(raw) : '';
+      quickEl.value = finalVal;
+      lockedToken = finalVal;
+      return finalVal;
+    } finally {
+      isNormalizing = false;
+    }
+  };
+
+  const syncHidInput = () => {
+    if (isNormalizing) return;
+    isNormalizing = true;
+    try {
+      const cleaned = String(quickEl.value || '').replace(/[\r\n]+/g, ' ').replace(/^\s+/, '');
+      if (!cleaned) {
+        lockedToken = '';
+        quickEl.value = '';
+        return;
+      }
+      if (/\s/.test(cleaned)) {
+        const extracted = extractCode(cleaned.split(/\s+/)[0]);
+        lockedToken = extracted;
+        if (quickEl.value !== extracted) quickEl.value = extracted;
+      }
+    } finally {
+      isNormalizing = false;
+    }
+  };
+
+  quickEl.addEventListener('beforeinput', (e) => {
+    if (isNormalizing) return;
+    if (lockedToken && (e.inputType === 'insertText' || e.inputType === 'insertCompositionText')) {
+      if (String(quickEl.value || '').trim().length > 0 && e.data && !/[\r\n]/.test(e.data)) {
+        e.preventDefault();
+      }
+    }
+  });
+
+  quickEl.addEventListener('input', () => {
+    if (/[\r\n]/.test(quickEl.value)) {
+      clampOnCommit();
+      clearTimeout(enterTimer);
+      enterTimer = setTimeout(() => {
+        if (typeof runQuickSearchMaterial === 'function') runQuickSearchMaterial();
+      }, 50);
+      return;
+    }
+    if (!String(quickEl.value || '').trim()) lockedToken = '';
+    syncHidInput();
+  });
+
+  quickEl.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+    isNormalizing = true;
+    try {
+      const finalVal = extractCode(text);
+      quickEl.value = finalVal;
+      lockedToken = finalVal;
+    } finally {
+      isNormalizing = false;
+    }
+  });
+
+  quickEl.addEventListener('blur', clampOnCommit);
+  quickEl.addEventListener('focus', () => {
+    if (!String(quickEl.value || '').trim()) lockedToken = '';
+  });
+
+  quickEl.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.keyCode !== 13) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const code = clampOnCommit();
+    if (code && typeof runQuickSearchMaterial === 'function') {
+      runQuickSearchMaterial();
+    }
+  }, true);
+}
