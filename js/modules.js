@@ -1339,33 +1339,149 @@ await postToSheet('Pelarutan_Media', [[ts, APP_STATE.currentPIC, lot, kode, aq, 
 }
 
 // 5. Sterilisasi Media
+function normalizeMediaCode(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  if (typeof extractSampleCode10or12 === 'function') {
+    return extractSampleCode10or12(val);
+  }
+  return val.split(/\s+/)[0].toUpperCase();
+}
+
+function ensureSterilMediaBatchState() {
+  if (!Array.isArray(APP_STATE.listSterilisasiMedia)) {
+    APP_STATE.listSterilisasiMedia = [];
+  }
+  if (!APP_STATE.sterilisasiMediaBatch) {
+    APP_STATE.sterilisasiMediaBatch = {
+      running: false,
+      startTime: null,
+      elapsedBeforePause: 0,
+      autoclave: '',
+      suhu: '',
+      tekanan: ''
+    };
+  }
+}
+
+// Tambah No. Unik Media ke antrean siklus barengan (tanpa bikin kode baru)
 function addSterilisasiMedia() {
-const noUnik = document.getElementById('sm_noUnik').value.trim();
-const autoclave = document.getElementById('sm_autoclave').value;
-const suhu = document.getElementById('sm_suhu').value;
-const tekanan = document.getElementById('sm_tekanan').value;
-if (!noUnik || !suhu || !tekanan) return alert("Lengkapi No Unik Media, Suhu, dan Tekanan!");
-if (!Array.isArray(APP_STATE.listSterilisasiMedia)) APP_STATE.listSterilisasiMedia = [];
-APP_STATE.listSterilisasiMedia.push({ noUnik, autoclave, suhu, tekanan, startTime: Date.now() });
-savePersistedState();
-document.getElementById('sm_noUnik').value = '';
-renderAllTimers();
+  ensureSterilMediaBatchState();
+
+  const noUnikEl = document.getElementById('sm_noUnik');
+  const autoclaveEl = document.getElementById('sm_autoclave');
+  const suhuEl = document.getElementById('sm_suhu');
+  const tekananEl = document.getElementById('sm_tekanan');
+
+  const noUnik = normalizeMediaCode(noUnikEl?.value);
+  const autoclave = (autoclaveEl?.value || APP_STATE.sterilisasiMediaBatch.autoclave || '').trim();
+  const suhu = (suhuEl?.value || APP_STATE.sterilisasiMediaBatch.suhu || '').trim();
+  const tekanan = (tekananEl?.value || APP_STATE.sterilisasiMediaBatch.tekanan || '').trim();
+
+  if (!noUnik || !suhu || !tekanan) {
+    return alert('Lengkapi No Unik Media, Suhu, dan Tekanan!');
+  }
+
+  // Kunci parameter siklus kalau batch sudah berjalan agar konsisten 1 autoclave
+  const batch = APP_STATE.sterilisasiMediaBatch;
+  if (!batch.running && APP_STATE.listSterilisasiMedia.length === 0) {
+    batch.autoclave = autoclave;
+    batch.suhu = suhu;
+    batch.tekanan = tekanan;
+  }
+
+  const isDuplicate = APP_STATE.listSterilisasiMedia.some(
+    item => String(item.noUnik).toUpperCase() === noUnik
+  );
+  if (isDuplicate) {
+    return alert(`No Unik Media "${noUnik}" sudah ada di daftar siklus ini.`);
+  }
+
+  APP_STATE.listSterilisasiMedia.push({
+    noUnik,
+    autoclave: batch.autoclave || autoclave,
+    suhu: batch.suhu || suhu,
+    tekanan: batch.tekanan || tekanan,
+    addedAt: Date.now()
+  });
+
+  savePersistedState();
+  if (noUnikEl) noUnikEl.value = '';
+  renderAllTimers();
+}
+
+// Mulai timer barengan (samakan dengan tombol Start di Sterilisasi Alat)
+function startSterilisasiMediaBatch() {
+  ensureSterilMediaBatchState();
+  if (APP_STATE.listSterilisasiMedia.length === 0) {
+    return alert('Tambahkan minimal 1 No Unik Media dulu sebelum mulai!');
+  }
+
+  const batch = APP_STATE.sterilisasiMediaBatch;
+  if (batch.running) return;
+
+  const autoclave = document.getElementById('sm_autoclave')?.value?.trim() || batch.autoclave;
+  const suhu = document.getElementById('sm_suhu')?.value?.trim() || batch.suhu;
+  const tekanan = document.getElementById('sm_tekanan')?.value?.trim() || batch.tekanan;
+  if (!suhu || !tekanan) return alert('Lengkapi Suhu dan Tekanan autoclave!');
+
+  batch.autoclave = autoclave;
+  batch.suhu = suhu;
+  batch.tekanan = tekanan;
+  batch.startTime = Date.now();
+  batch.running = true;
+
+  savePersistedState();
+  renderAllTimers();
+}
+
+function getSterilMediaBatchDurationMs(now = Date.now()) {
+  ensureSterilMediaBatchState();
+  const batch = APP_STATE.sterilisasiMediaBatch;
+  const activeMs = batch.running && batch.startTime ? (now - batch.startTime) : 0;
+  return (batch.elapsedBeforePause || 0) + activeMs;
 }
 
 async function stopAndSaveSterilisasiMedia() {
-if (!APP_STATE.listSterilisasiMedia || APP_STATE.listSterilisasiMedia.length === 0) {
-return alert("Belum ada media di tabel!");
-}
-const now = Date.now();
-const ts = new Date().toLocaleString('id-ID');
-const rows = APP_STATE.listSterilisasiMedia.map(i => [
-ts, APP_STATE.currentPIC, i.autoclave, i.suhu, i.tekanan, i.noUnik, formatDuration(now - i.startTime)
-]);
-if (await postToSheet('Sterilisasi_Media', rows)) {
-APP_STATE.listSterilisasiMedia = [];
-savePersistedState();
-renderAllTimers();
-}
+  ensureSterilMediaBatchState();
+  const list = APP_STATE.listSterilisasiMedia;
+  if (list.length === 0) {
+    return alert('Belum ada media di tabel!');
+  }
+
+  const now = Date.now();
+  const ts = new Date().toLocaleString('id-ID');
+  const pic = APP_STATE.currentPIC || '-';
+  const batch = APP_STATE.sterilisasiMediaBatch;
+  const totalDurationMs = getSterilMediaBatchDurationMs(now);
+  const durasiText = typeof formatDuration === 'function'
+    ? formatDuration(totalDurationMs)
+    : String(Math.round(totalDurationMs / 1000)) + 's';
+
+  // Format kolom tetap dipertahankan agar kompatibel dengan sheet Sterilisasi_Media
+  const rows = list.map(i => [
+    ts,
+    pic,
+    batch.autoclave || i.autoclave,
+    batch.suhu || i.suhu,
+    batch.tekanan || i.tekanan,
+    i.noUnik,
+    durasiText
+  ]);
+
+  if (await postToSheet('Sterilisasi_Media', rows)) {
+    APP_STATE.listSterilisasiMedia = [];
+    APP_STATE.sterilisasiMediaBatch = {
+      running: false,
+      startTime: null,
+      elapsedBeforePause: 0,
+      autoclave: '',
+      suhu: '',
+      tekanan: ''
+    };
+    savePersistedState();
+    renderAllTimers();
+  }
 }
 
 // 6. Cek pH Media
