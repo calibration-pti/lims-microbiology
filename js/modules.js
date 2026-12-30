@@ -1817,7 +1817,7 @@ async function stopAndSaveInokulasi() {
 // 8. Inkubasi
 // 6. Inkubasi (3 Inkubator Independen + Auto-fill Dropdown)
 const INK_MULTI_STORAGE_KEY = 'rekaman_teknis_ink_multi_v1';
-const INK_CODES = ['IN001', 'IN002', 'IN003'];
+const INK_CODES = ['IC002', 'IC003', 'IC004'];
 
 function normalizeInkubasiCode(raw) {
   const val = String(raw || '').trim();
