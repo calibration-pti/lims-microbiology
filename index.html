@@ -741,7 +741,9 @@ Keluar
 <div>
 <label class="block text-xs font-bold mb-1">Kode Inkubator</label>
 <select id="ink_kode" name="x_ink_code_901" class="w-full px-3 py-2 font-bold">
-<option value="IN001">IN001</option><option value="IN003">IN003</option>
+<option value="IN001">IN001</option>
+<option value="IN002">IN002</option>
+<option value="IN003">IN003</option>
 </select>
 </div>
 <div>
@@ -768,27 +770,21 @@ Keluar
 <button type="button" onclick="addInkubasi()" class="btn-theme-yellow w-full py-2.5 text-sm sm:text-base">+ Tambah</button>
 </div>
 
-<div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 mb-3">
-  <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-[#2d275c]">
-    <span>Timer Siklus Inkubasi:</span>
-    <span id="ink_batchTimerDisplay" class="font-mono text-sm sm:text-base text-blue-700">0m 0s</span>
-  </div>
-  <button type="button" onclick="startInkubasiBatch()" class="bg-[#2d275c] hover:bg-[#3c3570] text-white font-bold text-xs sm:text-sm px-4 py-2 rounded-xl">
-    ▶ Mulai Inkubasi Barengan
-  </button>
-</div>
+<!-- Kontrol timer & simpan terpisah per inkubator (IN001, IN002, IN003) -->
+<div id="ink_incubatorControls" class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4"></div>
 
 <div class="overflow-x-auto bg-white rounded-xl p-2 mb-4">
 <table class="w-full text-xs sm:text-sm border-collapse">
 <thead class="bg-slate-100 text-[#2d275c]">
-<tr><th class="p-2 border">Kode Komposit</th><th class="p-2 border">Kode Inkubator</th><th class="p-2 border">Suhu</th><th class="p-2 border">Durasi</th></tr>
+<tr>
+  <th class="p-2 border">Kode Komposit</th>
+  <th class="p-2 border">Kode Inkubator</th>
+  <th class="p-2 border">Suhu</th>
+  <th class="p-2 border">Durasi</th>
+</tr>
 </thead>
 <tbody id="ink_tableBody"></tbody>
 </table>
-</div>
-
-<div class="flex justify-center">
-<button type="button" onclick="stopAndSaveInkubasi()" class="btn-theme-green px-6 py-2.5 text-sm sm:text-base">Stop Durasi & Simpan Rekaman</button>
 </div>
 </div>
 
