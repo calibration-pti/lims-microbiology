@@ -590,28 +590,33 @@ async function stopAndSaveSterilisasiUnit(code) {
   console.log('[SA DEBUG] after postToSheet', { unitCode, ok });
   if (!ok) return;
 
-  const batchInfo = {
-    kodeBatch: generatedCodes.join(' | '),
-    timestamp: ts,
-    pic: APP_STATE.currentPIC || '-'
-  };
+  try {
+    const batchInfo = {
+      kodeBatch: generatedCodes.join(' | '),
+      timestamp: ts,
+      pic: APP_STATE.currentPIC || '-'
+    };
 
-  sess.lastBatch = batchInfo;
-  if (mode === 'oven') APP_STATE.lastOvenBatch = batchInfo;
-  else APP_STATE.lastAutoclaveBatch = batchInfo;
+    sess.lastBatch = batchInfo;
+    if (mode === 'oven') APP_STATE.lastOvenBatch = batchInfo;
+    else APP_STATE.lastAutoclaveBatch = batchInfo;
 
-  sess.active = [];
-  sess.draft = [];
-  sess.isRunning = false;
+    sess.active = [];
+    sess.draft = [];
+    sess.isRunning = false;
+    console.log('[SA DEBUG] state cleared', unitCode, APP_STATE._saUnified[unitCode]);
 
-  syncSterilUnifiedLists();
-  saveSterilUnifiedState();
+    if (typeof syncSterilUnifiedLists === 'function') syncSterilUnifiedLists();
+    if (typeof saveSterilUnifiedState === 'function') saveSterilUnifiedState();
 
-  const tbody = document.getElementById('sa_tableBody');
-  if (tbody) tbody.innerHTML = '';
+    const tbody = document.getElementById('sa_tableBody');
+    if (tbody) tbody.innerHTML = '';
 
-  renderSterilUnifiedUI();
-  if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
+    if (typeof renderSterilUnifiedUI === 'function') renderSterilUnifiedUI();
+    if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
+  } catch (err) {
+    console.error('[SA DEBUG] error after save:', err);
+  }
 }
 
 function renderSterilUnifiedUI() {
