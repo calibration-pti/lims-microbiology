@@ -343,7 +343,6 @@ async function downloadSearchReportPDF() {
   const prevText = btnPdf ? btnPdf.innerText : '';
   if (btnPdf) btnPdf.innerText = 'Membuat PDF...';
 
-  // Simpan & matikan gap/break sementara agar capture tiap lembar presisi
   const prevGap = wrapper.style.gap;
   const prevBreakStyles = sheets.map(s => ({
     pageBreakBefore: s.style.pageBreakBefore,
@@ -358,56 +357,76 @@ async function downloadSearchReportPDF() {
     s.style.margin = '0';
   });
 
+  const prevScrollY = window.scrollY;
+  window.scrollTo(0, 0);
+
   try {
-    const JsPdfCtor = window.jspdf?.jsPDF || window.jsPDF;
     const cleanMat = (currentSearchedMaterial || 'Rekaman_Teknis').replace(/[^a-zA-Z0-9_-]/g, '_');
 
-    // Scroll ke atas dulu supaya html2canvas tidak offset
-    const prevScrollY = window.scrollY;
-    window.scrollTo(0, 0);
+    const opt = {
+      margin: 0,
+      filename: `Rekaman_Teknis_${cleanMat}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        scrollX: 0,
+        scrollY: 0,
+        logging: false
+      },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['avoid-all'] }
+    };
 
-    if (typeof html2canvas === 'function' && JsPdfCtor) {
-      const pdf = new JsPdfCtor({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const worker = html2pdf().set(opt);
+    let pdfDoc = null;
 
-      for (let i = 0; i < sheets.length; i++) {
-        const canvas = await html2canvas(sheets[i], {
-          scale: 2,
-          useCORS: true,
-          scrollX: 0,
-          scrollY: 0,
-          windowWidth: sheets[i].scrollWidth
-        });
+    for (let i = 0; i < sheets.length; i++) {
+      // Clone per sheet agar html2pdf memproses 1 lembar bersih tanpa sisa halaman kosong
+      const clone = sheets[i].cloneNode(true);
+      clone.style.margin = '0';
+      clone.style.pageBreakBefore = 'auto';
+      clone.style.breakBefore = 'auto';
 
-        const imgData = canvas.toDataURL('image/jpeg', 0.98);
-        const pageWidth = pdf.internal.pageSize.getWidth();
-        const pageHeight = pdf.internal.pageSize.getHeight();
+      const canvas = await html2pdf()
+        .set(opt)
+        .from(clone)
+        .toContainer()
+        .toCanvas()
+        .get('canvas');
 
-        // Fit ke lebar A4; jika tinggi sedikit lebih, clamp ke 1 halaman agar tidak bikin halaman kosong
+      const imgData = canvas.toDataURL('image/jpeg', 0.98);
+
+      if (!pdfDoc) {
+        await worker.from(clone).toImg().toPdf().get('pdf').then(p => { pdfDoc = p; });
+        // Ganti halaman 1 dengan hasil canvas yang proporsional penuh
+        const pageW = pdfDoc.internal.pageSize.getWidth();
+        const pageH = pdfDoc.internal.pageSize.getHeight();
         const ratio = canvas.height / canvas.width;
-        const renderHeight = Math.min(pageHeight, pageWidth * ratio);
+        const renderH = Math.min(pageH, pageW * ratio);
 
-        if (i > 0) pdf.addPage();
-        pdf.addImage(imgData, 'JPEG', 0, 0, pageWidth, renderHeight, undefined, 'FAST');
+        pdfDoc.deletePage(1);
+        pdfDoc.addPage('a4', 'portrait');
+        pdfDoc.addImage(imgData, 'JPEG', 0, 0, pageW, renderH, undefined, 'FAST');
+      } else {
+        const pageW = pdfDoc.internal.pageSize.getWidth();
+        const pageH = pdfDoc.internal.pageSize.getHeight();
+        const ratio = canvas.height / canvas.width;
+        const renderH = Math.min(pageH, pageW * ratio);
+
+        pdfDoc.addPage('a4', 'portrait');
+        pdfDoc.addImage(imgData, 'JPEG', 0, 0, pageW, renderH, undefined, 'FAST');
       }
-
-      pdf.save(`Rekaman_Teknis_${cleanMat}.pdf`);
-    } else {
-      // Fallback jika hanya html2pdf yang tersedia
-      await html2pdf()
-        .set({
-          margin: 0,
-          filename: `Rekaman_Teknis_${cleanMat}.pdf`,
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak: { mode: ['avoid-all'] }
-        })
-        .from(sheets[0])
-        .save();
     }
 
-    window.scrollTo(0, prevScrollY);
+    if (pdfDoc) {
+      pdfDoc.save(`Rekaman_Teknis_${cleanMat}.pdf`);
+    }
+  } catch (err) {
+    console.error('PDF export error:', err);
+    alert('Gagal membuat PDF: ' + (err?.message || err));
   } finally {
+    window.scrollTo(0, prevScrollY);
     wrapper.style.gap = prevGap;
     sheets.forEach((s, i) => {
       s.style.pageBreakBefore = prevBreakStyles[i].pageBreakBefore;
