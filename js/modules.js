@@ -1925,15 +1925,15 @@ function addInkubasi() {
   const suhuEl = document.getElementById('ink_suhu');
   const kompositEl = document.getElementById('ink_komposit');
 
-  const kode = (kodeEl?.value || APP_STATE.inkubasiBatch.kode || '').trim();
-  const suhu = (suhuEl?.value || APP_STATE.inkubasiBatch.suhu || '').trim();
+  const batch = APP_STATE.inkubasiBatch;
+  const kode = (kodeEl?.value || batch.kode || '').trim();
+  const suhu = (suhuEl?.value || batch.suhu || '').trim();
   const komposit = normalizeInkubasiCode(kompositEl?.value);
 
   if (!suhu || !komposit) {
     return alert('Lengkapi Suhu Inkubator dan Kode Komposit!');
   }
 
-  const batch = APP_STATE.inkubasiBatch;
   if (!batch.running && APP_STATE.listInkubasi.length === 0) {
     batch.kode = kode;
     batch.suhu = suhu;
@@ -1943,7 +1943,7 @@ function addInkubasi() {
   const batchCode = batchSelect ? String(batchSelect.value || '').trim() : '';
 
   const isDuplicate = APP_STATE.listInkubasi.some(
-    item => String(item.komposit).toUpperCase() === komposit
+    item => String(item.komposit || '').toUpperCase() === komposit
   );
   if (isDuplicate) {
     return alert(`Kode Komposit "${komposit}" sudah ada di daftar inkubasi ini.`);
@@ -1958,7 +1958,9 @@ function addInkubasi() {
 
   if (typeof savePersistedState === 'function') savePersistedState();
   saveInkubasiBatchState();
+
   if (kompositEl) kompositEl.value = '';
+
   renderInkubasiBatchUI();
   if (typeof renderAllTimers === 'function') renderAllTimers();
 }
@@ -2006,35 +2008,33 @@ function getInkubasiBatchDurationMs(now = Date.now()) {
 }
 
 function renderInkubasiBatchUI() {
-  try {
-    ensureInkubasiBatchState();
-    const batch = APP_STATE.inkubasiBatch;
-    const list = APP_STATE.listInkubasi;
-    const durasiText = formatInkubasiBatchDuration(getInkubasiBatchDurationMs());
+  ensureInkubasiBatchState();
+  const batch = APP_STATE.inkubasiBatch;
+  const list = Array.isArray(APP_STATE.listInkubasi) ? APP_STATE.listInkubasi : [];
+  const durasiText = formatInkubasiBatchDuration(getInkubasiBatchDurationMs());
 
-    const timerEl = document.getElementById('ink_batchTimerDisplay');
-    if (timerEl) timerEl.textContent = durasiText;
+  const timerEl = document.getElementById('ink_batchTimerDisplay');
+  if (timerEl) timerEl.textContent = durasiText;
 
-    const tbody = document.getElementById('ink_tableBody');
-    if (tbody) {
-      const esc = typeof escapeHtml === 'function'
-        ? escapeHtml
-        : (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const tbody = document.getElementById('ink_tableBody');
+  if (tbody) {
+    const esc = typeof escapeHtml === 'function'
+      ? escapeHtml
+      : (s) => String(s ?? '').replace(/[&<>"']/g, m => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
 
-      tbody.innerHTML = list.map(item => `
-        <tr>
-          <td class="p-2 border font-mono">${esc(item.komposit)}</td>
-          <td class="p-2 border text-center">${esc(batch.kode || item.kode || '-')}</td>
-          <td class="p-2 border text-center">${esc(batch.suhu || item.suhu || '-')}°C</td>
-          <td class="p-2 border text-center font-mono font-bold text-blue-700">${esc(durasiText)}</td>
-        </tr>
-      `).join('');
-    }
-
-    syncInkubasiBatchButton();
-  } catch (err) {
-    console.error('Inkubasi render error:', err);
+    tbody.innerHTML = list.map(item => `
+      <tr>
+        <td class="p-2 border font-mono">${esc(item.komposit || '')}</td>
+        <td class="p-2 border text-center">${esc(batch.kode || item.kode || '-')}</td>
+        <td class="p-2 border text-center">${esc(batch.suhu || item.suhu || '-')}°C</td>
+        <td class="p-2 border text-center font-mono font-bold text-blue-700">${esc(durasiText)}</td>
+      </tr>
+    `).join('');
   }
+
+  syncInkubasiBatchButton();
 }
 
 async function stopAndSaveInkubasi() {
