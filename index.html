@@ -768,6 +768,16 @@ Keluar
 <button type="button" onclick="addInkubasi()" class="btn-theme-yellow w-full py-2.5 text-sm sm:text-base">+ Tambah</button>
 </div>
 
+<div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 mb-3">
+  <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-[#2d275c]">
+    <span>Timer Siklus Inkubasi:</span>
+    <span id="ink_batchTimerDisplay" class="font-mono text-sm sm:text-base text-blue-700">0m 0s</span>
+  </div>
+  <button type="button" onclick="startInkubasiBatch()" class="bg-[#2d275c] hover:bg-[#3c3570] text-white font-bold text-xs sm:text-sm px-4 py-2 rounded-xl">
+    ▶ Mulai Inkubasi Barengan
+  </button>
+</div>
+
 <div class="overflow-x-auto bg-white rounded-xl p-2 mb-4">
 <table class="w-full text-xs sm:text-sm border-collapse">
 <thead class="bg-slate-100 text-[#2d275c]">
