@@ -332,30 +332,90 @@ function buildTraceabilityMediaBlocks(data, inokulasiList) {
   }).join('');
 }
 
-function downloadSearchReportPDF() {
-  const sheet = document.getElementById('a4ReportSheet');
-  if (!sheet) return alert('Cari data terlebih dahulu sebelum mengunduh PDF!');
+async function downloadSearchReportPDF() {
+  const wrapper = document.getElementById('a4ReportSheet');
+  if (!wrapper) return alert('Cari data terlebih dahulu sebelum mengunduh PDF!');
+
+  const sheets = Array.from(wrapper.querySelectorAll('.a4-sheet'));
+  if (sheets.length === 0) return alert('Sheet laporan tidak ditemukan!');
 
   const btnPdf = document.getElementById('btnDownloadPdfA4');
+  const prevText = btnPdf ? btnPdf.innerText : '';
   if (btnPdf) btnPdf.innerText = 'Membuat PDF...';
 
-  const cleanMat = (currentSearchedMaterial || 'Rekaman_Teknis').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const opt = {
-    margin: 0,
-    filename: `Rekaman_Teknis_${cleanMat}.pdf`,
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-    pagebreak: { mode: ['css', 'legacy'] }
-  };
+  // Simpan & matikan gap/break sementara agar capture tiap lembar presisi
+  const prevGap = wrapper.style.gap;
+  const prevBreakStyles = sheets.map(s => ({
+    pageBreakBefore: s.style.pageBreakBefore,
+    breakBefore: s.style.breakBefore,
+    margin: s.style.margin
+  }));
 
-  html2pdf()
-    .set(opt)
-    .from(sheet)
-    .save()
-    .finally(() => {
-      if (btnPdf) btnPdf.innerText = '⬇ Download PDF A4';
+  wrapper.style.gap = '0px';
+  sheets.forEach(s => {
+    s.style.pageBreakBefore = 'auto';
+    s.style.breakBefore = 'auto';
+    s.style.margin = '0';
+  });
+
+  try {
+    const JsPdfCtor = window.jspdf?.jsPDF || window.jsPDF;
+    const cleanMat = (currentSearchedMaterial || 'Rekaman_Teknis').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    // Scroll ke atas dulu supaya html2canvas tidak offset
+    const prevScrollY = window.scrollY;
+    window.scrollTo(0, 0);
+
+    if (typeof html2canvas === 'function' && JsPdfCtor) {
+      const pdf = new JsPdfCtor({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+      for (let i = 0; i < sheets.length; i++) {
+        const canvas = await html2canvas(sheets[i], {
+          scale: 2,
+          useCORS: true,
+          scrollX: 0,
+          scrollY: 0,
+          windowWidth: sheets[i].scrollWidth
+        });
+
+        const imgData = canvas.toDataURL('image/jpeg', 0.98);
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+
+        // Fit ke lebar A4; jika tinggi sedikit lebih, clamp ke 1 halaman agar tidak bikin halaman kosong
+        const ratio = canvas.height / canvas.width;
+        const renderHeight = Math.min(pageHeight, pageWidth * ratio);
+
+        if (i > 0) pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', 0, 0, pageWidth, renderHeight, undefined, 'FAST');
+      }
+
+      pdf.save(`Rekaman_Teknis_${cleanMat}.pdf`);
+    } else {
+      // Fallback jika hanya html2pdf yang tersedia
+      await html2pdf()
+        .set({
+          margin: 0,
+          filename: `Rekaman_Teknis_${cleanMat}.pdf`,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['avoid-all'] }
+        })
+        .from(sheets[0])
+        .save();
+    }
+
+    window.scrollTo(0, prevScrollY);
+  } finally {
+    wrapper.style.gap = prevGap;
+    sheets.forEach((s, i) => {
+      s.style.pageBreakBefore = prevBreakStyles[i].pageBreakBefore;
+      s.style.breakBefore = prevBreakStyles[i].breakBefore;
+      s.style.margin = prevBreakStyles[i].margin;
     });
+    if (btnPdf) btnPdf.innerText = prevText || '⬇ Download PDF A4';
+  }
 }
 
 function runQuickSearchMaterial() {
