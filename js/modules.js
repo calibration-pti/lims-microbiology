@@ -265,508 +265,417 @@ updateMenuDashboard();
 
 //cek
 function renderAllTimers() {
-const now = Date.now();
+  const now = Date.now();
 
-const acCode = (document.getElementById('sa_autoclave')?.value || 'AC001').trim();
-const acSess = _saSess(acCode);
-const saBody = document.getElementById('sa_tableBody');
-if (saBody) {
-const rows = acSess.isRunning ? acSess.active : acSess.draft;
-saBody.innerHTML = (rows || []).map((item, idx) => {
-const mulaiText = acSess.isRunning ? formatJamMenit(item.startTime) : 'Draft';
-const durasiCell = acSess.isRunning
-? `<span class="font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</span>`
-: `<button type="button" onclick="removeDraftSterilItem('autoclave', '${acCode}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
-return `
-    <tr>
-      <td class="p-2 border">${item.alat}</td>
-      <td class="p-2 border text-center">${item.qty}</td>
-      <td class="p-2 border text-center">${item.autoclave || acCode}</td>
-      <td class="p-2 border text-center">${item.suhu}°C / ${item.tekanan}</td>
-      <td class="p-2 border text-center font-mono text-xs">${mulaiText}</td>
-      <td class="p-2 border text-center">${durasiCell}</td>
-    </tr>`;
-}).join('');
-}
+  try {
+    const batch = window.APP_STATE?.sterilisasiMediaBatch;
+    const list = Array.isArray(window.APP_STATE?.listSterilisasiMedia)
+      ? window.APP_STATE.listSterilisasiMedia
+      : [];
 
-const ovCode = (document.getElementById('ov_kode')?.value || 'OV001').trim();
-const ovSess = _ovSess(ovCode);
-const ovBody = document.getElementById('ov_tableBody');
-if (ovBody) {
-const rows = ovSess.isRunning ? ovSess.active : ovSess.draft;
-ovBody.innerHTML = (rows || []).map((item, idx) => {
-const mulaiText = ovSess.isRunning ? formatJamMenit(item.startTime) : 'Draft';
-const durasiCell = ovSess.isRunning
-? `<span class="font-mono font-bold text-amber-700">${formatDuration(now - item.startTime)}</span>`
-: `<button type="button" onclick="removeDraftSterilItem('oven', '${ovCode}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
-return `
-    <tr>
-      <td class="p-2 border">${item.alat}</td>
-      <td class="p-2 border text-center">${item.qty}</td>
-      <td class="p-2 border text-center">${item.oven || ovCode}</td>
-      <td class="p-2 border text-center">${item.suhu}°C</td>
-      <td class="p-2 border text-center font-mono text-xs">${mulaiText}</td>
-      <td class="p-2 border text-center">${durasiCell}</td>
-    </tr>`;
-}).join('');
-}
+    const ms = typeof getSterilMediaBatchDurationMs === 'function'
+      ? getSterilMediaBatchDurationMs()
+      : 0;
 
-try {
-  const batch = window.APP_STATE?.sterilisasiMediaBatch;
-  const list = Array.isArray(window.APP_STATE?.listSterilisasiMedia)
-    ? window.APP_STATE.listSterilisasiMedia
-    : [];
+    const fmt = typeof formatMediaBatchDuration === 'function'
+      ? formatMediaBatchDuration(ms)
+      : `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`;
 
-  const ms = typeof getSterilMediaBatchDurationMs === 'function'
-    ? getSterilMediaBatchDurationMs()
-    : 0;
+    const timerEl = document.getElementById('sm_batchTimerDisplay');
+    if (timerEl) timerEl.textContent = fmt;
 
-  const fmt = typeof formatMediaBatchDuration === 'function'
-    ? formatMediaBatchDuration(ms)
-    : `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`;
+    const smBody = document.getElementById('sm_tableBody');
+    if (smBody) {
+      smBody.innerHTML = list.map(item => `
+        <tr>
+          <td class="p-2 border font-mono">${escapeHtml(item.noUnik)}</td>
+          <td class="p-2 border text-center">${escapeHtml(batch?.autoclave || item.autoclave || '-')}</td>
+          <td class="p-2 border text-center">${escapeHtml(batch?.suhu || item.suhu || '-')}°C / ${escapeHtml(batch?.tekanan || item.tekanan || '-')}</td>
+          <td class="p-2 border text-center font-mono font-bold text-blue-700">${escapeHtml(fmt)}</td>
+        </tr>
+      `).join('');
+    }
 
-  const timerEl = document.getElementById('sm_batchTimerDisplay');
-  if (timerEl) timerEl.textContent = fmt;
-
-  const smBody = document.getElementById('sm_tableBody');
-  if (smBody) {
-    smBody.innerHTML = list.map(item => `
-      <tr>
-        <td class="p-2 border font-mono">${escapeHtml(item.noUnik)}</td>
-        <td class="p-2 border text-center">${escapeHtml(batch?.autoclave || item.autoclave || '-')}</td>
-        <td class="p-2 border text-center">${escapeHtml(batch?.suhu || item.suhu || '-')}°C / ${escapeHtml(batch?.tekanan || item.tekanan || '-')}</td>
-        <td class="p-2 border text-center font-mono font-bold text-blue-700">${escapeHtml(fmt)}</td>
-      </tr>
-    `).join('');
+    if (typeof syncSterilMediaBatchButton === 'function') {
+      syncSterilMediaBatchButton();
+    }
+  } catch (err) {
+    console.error('SM render error:', err);
   }
 
-  if (typeof syncSterilMediaBatchButton === 'function') {
-    syncSterilMediaBatchButton();
+  const inokBody = document.getElementById('inok_tableBody');
+  if (inokBody) {
+    if (typeof renderInokulasiTable === 'function') {
+      renderInokulasiTable();
+    } else {
+      inokBody.innerHTML = (APP_STATE.listInokulasi || []).map((item, idx) => `
+        <tr>
+          <td class="p-2 border font-mono">${item.komposit}</td>
+          <td class="p-2 border font-mono">${item.noUnik}</td>
+          <td class="p-2 border text-center">${item.pengenceran}</td>
+          <td class="p-2 border">${item.agar}</td>
+          <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
+          <td class="p-2 border text-center">
+            <button type="button" onclick="hapusBarisInokulasi(${idx})" class="px-2 py-1 rounded bg-red-600 text-white text-xs font-bold">
+              Hapus
+            </button>
+          </td>
+        </tr>`).join('');
+    }
   }
-} catch (err) {
-  console.error('SM render error:', err);
-}
 
-const inokBody = document.getElementById('inok_tableBody');
-if (inokBody) {
-  if (typeof renderInokulasiTable === 'function') {
-    renderInokulasiTable();
-  } else {
-    inokBody.innerHTML = (APP_STATE.listInokulasi || []).map((item, idx) => `
-      <tr>
-        <td class="p-2 border font-mono">${item.komposit}</td>
-        <td class="p-2 border font-mono">${item.noUnik}</td>
-        <td class="p-2 border text-center">${item.pengenceran}</td>
-        <td class="p-2 border">${item.agar}</td>
-        <td class="p-2 border text-center font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</td>
-        <td class="p-2 border text-center">
-          <button type="button" onclick="hapusBarisInokulasi(${idx})" class="px-2 py-1 rounded bg-red-600 text-white text-xs font-bold">
-            Hapus
-          </button>
-        </td>
-      </tr>`).join('');
-  }
-}
-
-syncSterilAlatButtons();
-updateMenuDashboard();
+  if (typeof renderSterilUnifiedUI === 'function') renderSterilUnifiedUI();
+  updateMenuDashboard();
 }
 
 // ============================================================================
 // 1. STERILISASI ALAT (AUTOCLAVE & OVEN)
 // ============================================================================
 // Sterilisasi alat kode batch
+// ============================================================================
+// 1. STERILISASI ALAT (TERPADU: AC003, AC004, OV002)
+// ============================================================================
 function sanitizeCodePart(val, fallback = 'ITEM') {
-const cleaned = String(val || '')
-.trim()
-.replace(/[^a-zA-Z0-9]/g, '')
-.toUpperCase();
-return cleaned || fallback;
+  const cleaned = String(val || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
+  return cleaned || fallback;
 }
- 
+
 function buildUniqueToolBatchCode(prefix, alatName, unitCode, indexOffset = 0) {
-const now = new Date();
-const pad = n => String(n).padStart(2, '0');
-const ymd = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
-const hms = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-const rand = Math.floor(100 + Math.random() * 900) + (indexOffset % 10);
-const alatTag = sanitizeCodePart(alatName, 'ALAT');
-const unitTag = sanitizeCodePart(unitCode, prefix);
-return `${prefix}-${ymd}-${hms}-${rand}-${alatTag}-${unitTag}`;
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+  const hms = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const rand = Math.floor(100 + Math.random() * 900) + (indexOffset % 10);
+  const alatTag = sanitizeCodePart(alatName, 'ALAT');
+  const unitTag = sanitizeCodePart(unitCode, prefix);
+  return `${prefix}-${ymd}-${hms}-${rand}-${alatTag}-${unitTag}`;
 }
 
 function buildRowsGroupedByTool(listItems, mode, nowMs, timestampStr, picName) {
-const batchMap = new Map();
-const generatedCodes = [];
+  const batchMap = new Map();
+  const generatedCodes = [];
 
-listItems.forEach((item, idx) => {
-const toolKey = String(item.alat || '').trim().toLowerCase() || `alat_${idx}`;
-if (!batchMap.has(toolKey)) {
-const unitVal = mode === 'oven' ? item.oven : item.autoclave;
-const code = buildUniqueToolBatchCode(
-mode === 'oven' ? 'OV' : 'AC',
-item.alat,
-unitVal,
-batchMap.size
-);
-batchMap.set(toolKey, {
-alat: item.alat || '-',
-kodeUnik: code
-});
-generatedCodes.push(`${item.alat || '-'}: ${code}`);
-}
-});
-
-const rows = listItems.map((item, idx) => {
-const toolKey = String(item.alat || '').trim().toLowerCase() || `alat_${idx}`;
-const kodeUnikAlat = batchMap.get(toolKey).kodeUnik;
-const durasi = formatDuration(nowMs - item.startTime);
-
-if (mode === 'oven') {
-return [
-timestampStr,
-picName,
-item.oven,
-item.suhu,
-"-",
-item.alat,
-item.qty,
-durasi,
-kodeUnikAlat
-];
-}
-
-return [
-timestampStr,
-picName,
-item.autoclave,
-item.suhu,
-item.tekanan,
-item.alat,
-item.qty,
-durasi,
-kodeUnikAlat
-];
-});
-
-return { rows, generatedCodes };
-}
-
-// Cek
-function _saPersist() {
-if (typeof savePersistedState === 'function') savePersistedState();
-}
-
-function _saMap() {
-  if (!APP_STATE._saUnits || typeof APP_STATE._saUnits !== 'object') {
-    APP_STATE._saUnits = {
-      AC001: { draft: [], active: [], isRunning: false, lastBatch: null },
-      AC002: { draft: [], active: [], isRunning: false, lastBatch: null },
-      AC003: { draft: [], active: [], isRunning: false, lastBatch: null }
-    };
-  }
-  return APP_STATE._saUnits;
-}
-
-function _ovMap() {
-  if (!APP_STATE._ovUnits || typeof APP_STATE._ovUnits !== 'object') {
-    APP_STATE._ovUnits = {
-      OV001: { draft: [], active: [], isRunning: false, lastBatch: null },
-      OV002: { draft: [], active: [], isRunning: false, lastBatch: null }
-    };
-  }
-  return APP_STATE._ovUnits;
-}
-
-function _saSess(code) {
-  const k = String(code || 'AC001').trim().toUpperCase();
-  const map = _saMap();
-  if (!map[k]) map[k] = { draft: [], active: [], isRunning: false, lastBatch: null };
-  return map[k];
-}
-
-function _ovSess(code) {
-  const k = String(code || 'OV001').trim().toUpperCase();
-  const map = _ovMap();
-  if (!map[k]) map[k] = { draft: [], active: [], isRunning: false, lastBatch: null };
-  return map[k];
-}
-
-function _syncActiveSterilLists() {
-  const acMap = _saMap();
-  APP_STATE.listSterilisasiAlat = Object.entries(acMap).flatMap(([code, s]) => {
-    if (!s || !s.isRunning || !Array.isArray(s.active)) return [];
-    const unit = String(code || 'AC001').trim().toUpperCase();
-    return s.active.map(it => ({ ...it, autoclave: it.autoclave || unit }));
-  });
-
-  const ovMap = _ovMap();
-  APP_STATE.listSterilisasiOven = Object.entries(ovMap).flatMap(([code, s]) => {
-    if (!s || !s.isRunning || !Array.isArray(s.active)) return [];
-    const unit = String(code || 'OV001').trim().toUpperCase();
-    return s.active.map(it => ({ ...it, oven: it.oven || unit }));
-  });
-}
-
-function _restoreSterilUnitsFromState() {
-  const state = typeof APP_STATE !== 'undefined' ? APP_STATE : window.APP_STATE;
-  if (!state) return;
-
-  if (!state._saUnits || typeof state._saUnits !== 'object') {
-    state._saUnits = {
-      AC001: { draft: [], active: [], isRunning: false, lastBatch: null },
-      AC002: { draft: [], active: [], isRunning: false, lastBatch: null },
-      AC003: { draft: [], active: [], isRunning: false, lastBatch: null }
-    };
-  }
-  if (!state._ovUnits || typeof state._ovUnits !== 'object') {
-    state._ovUnits = {
-      OV001: { draft: [], active: [], isRunning: false, lastBatch: null },
-      OV002: { draft: [], active: [], isRunning: false, lastBatch: null }
-    };
-  }
-
-  const listSA = Array.isArray(state.listSterilisasiAlat) ? state.listSterilisasiAlat : [];
-  if (listSA.length > 0) {
-    const groupedSA = {};
-    listSA.forEach(it => {
-      if (!it) return;
-      const code = String(it.autoclave || 'AC001').trim().toUpperCase();
-      if (!groupedSA[code]) groupedSA[code] = [];
-      groupedSA[code].push({ ...it, autoclave: code });
-    });
-    Object.entries(groupedSA).forEach(([code, items]) => {
-      const s = _saSess(code);
-      if (!s.isRunning || !Array.isArray(s.active) || s.active.length === 0) {
-        s.active = items;
-        s.isRunning = true;
-      }
-    });
-  }
-
-  const listOV = Array.isArray(state.listSterilisasiOven) ? state.listSterilisasiOven : [];
-  if (listOV.length > 0) {
-    const groupedOV = {};
-    listOV.forEach(it => {
-      if (!it) return;
-      const code = String(it.oven || 'OV001').trim().toUpperCase();
-      if (!groupedOV[code]) groupedOV[code] = [];
-      groupedOV[code].push({ ...it, oven: code });
-    });
-    Object.entries(groupedOV).forEach(([code, items]) => {
-      const s = _ovSess(code);
-      if (!s.isRunning || !Array.isArray(s.active) || s.active.length === 0) {
-        s.active = items;
-        s.isRunning = true;
-      }
-    });
-  }
-
-  _syncActiveSterilLists();
-}
-
-function removeDraftSterilItem(mode, code, idx) {
-const sess = mode === 'oven' ? _ovSess(code) : _saSess(code);
-if (sess.isRunning) return;
-sess.draft.splice(idx, 1);
-_saPersist();
-renderAllTimers();
-}
-
-// Helper syncrone tombol
-function syncSterilAlatButtons() {
-  const acCode = (document.getElementById('sa_autoclave')?.value || 'AC001').trim();
-  const acSess = _saSess(acCode);
-  const saBtn = document.getElementById('sa_toggleTimerBtn');
-  const saAdd = document.getElementById('sa_addBtn');
-  if (saBtn) {
-    saBtn.textContent = acSess.isRunning ? `Stop Timer (${acCode})` : `Mulai Timer (${acCode})`;
-    saBtn.className = acSess.isRunning
-      ? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
-      : 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
-  }
-  if (saAdd) saAdd.disabled = !!acSess.isRunning;
-
-  const ovCode = (document.getElementById('ov_kode')?.value || 'OV001').trim();
-  const ovSess = _ovSess(ovCode);
-  const ovBtn = document.getElementById('ov_toggleTimerBtn');
-  const ovAdd = document.getElementById('ov_addBtn');
-  if (ovBtn) {
-    ovBtn.textContent = ovSess.isRunning ? `Stop Timer (${ovCode})` : `Mulai Timer (${ovCode})`;
-    ovBtn.className = ovSess.isRunning
-      ? 'flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm sm:text-base font-bold transition'
-      : 'flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-base font-bold transition';
-  }
-  if (ovAdd) ovAdd.disabled = !!ovSess.isRunning;
-}
-
-function renderSterilAlatBatchInfo() {
-  const acCode = String(document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
-  const ovCode = String(document.getElementById('ov_kode')?.value || 'OV001').trim().toUpperCase();
-
-  const acSess = typeof _saSess === 'function' ? _saSess(acCode) : null;
-  const ovSess = typeof _ovSess === 'function' ? _ovSess(ovCode) : null;
-
-  const acInfoEl = document.getElementById('sa_lastBatchInfo');
-  if (acInfoEl) {
-    const info = acSess?.lastBatch || APP_STATE?.lastAutoclaveBatch;
-    acInfoEl.textContent = info
-      ? `Batch terakhir (${acCode}): ${info.kodeBatch} (${info.timestamp})`
-      : '';
-  }
-
-  const ovInfoEl = document.getElementById('ov_lastBatchInfo');
-  if (ovInfoEl) {
-    const info = ovSess?.lastBatch || APP_STATE?.lastOvenBatch;
-    ovInfoEl.textContent = info
-      ? `Batch terakhir (${ovCode}): ${info.kodeBatch} (${info.timestamp})`
-      : '';
-  }
-}
-
-//cek
-function addSterilisasiAlat() {
-  const autoclave = String(document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
-  const sess = _saSess(autoclave);
-  if (sess.isRunning) return alert(`Timer ${autoclave} sedang berjalan!`);
-
-  const alat = document.getElementById('sa_alat').value;
-  const qty = document.getElementById('sa_qty').value;
-  const suhu = document.getElementById('sa_suhu').value;
-  const tekanan = document.getElementById('sa_tekanan').value;
-  if (!qty || !suhu || !tekanan) return alert("Lengkapi suhu, tekanan, dan jumlah alat!");
-
-  sess.draft.push({ alat, qty, autoclave, suhu, tekanan });
-  _saPersist();
-  document.getElementById('sa_qty').value = '';
-  renderAllTimers();
-}
-
-async function toggleTimerSterilisasiAlat(targetCode = null) {
-  const code = String(targetCode || document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
-  const sess = _saSess(code);
-
-  if (!sess.isRunning) {
-    if (!Array.isArray(sess.draft) || sess.draft.length === 0) {
-      return alert(`Tambahkan minimal 1 alat untuk ${code} dulu!`);
+  listItems.forEach((item, idx) => {
+    const toolKey = String(item.alat || '').trim().toLowerCase() || `alat_${idx}`;
+    if (!batchMap.has(toolKey)) {
+      const unitVal = mode === 'oven' ? item.oven : item.autoclave;
+      const code = buildUniqueToolBatchCode(
+        mode === 'oven' ? 'OV' : 'AC',
+        item.alat,
+        unitVal,
+        batchMap.size
+      );
+      batchMap.set(toolKey, {
+        alat: item.alat || '-',
+        kodeUnik: code
+      });
+      generatedCodes.push(`${item.alat || '-'}: ${code}`);
     }
-    const now = Date.now();
-    sess.active = sess.draft.map(it => ({ ...it, autoclave: code, startTime: now }));
-    sess.draft = [];
-    sess.isRunning = true;
-    _syncActiveSterilLists();
-    _saPersist();
-    renderAllTimers();
-    return;
-  }
-  await stopAndSaveSterilisasiAlat(code);
+  });
+
+  const rows = listItems.map((item, idx) => {
+    const toolKey = String(item.alat || '').trim().toLowerCase() || `alat_${idx}`;
+    const kodeUnikAlat = batchMap.get(toolKey).kodeUnik;
+    const durasi = formatDuration(nowMs - item.startTime);
+
+    if (mode === 'oven') {
+      return [
+        timestampStr,
+        picName,
+        item.oven,
+        item.suhu,
+        '-',
+        item.alat,
+        item.qty,
+        durasi,
+        kodeUnikAlat
+      ];
+    }
+
+    return [
+      timestampStr,
+      picName,
+      item.autoclave,
+      item.suhu,
+      item.tekanan,
+      item.alat,
+      item.qty,
+      durasi,
+      kodeUnikAlat
+    ];
+  });
+
+  return { rows, generatedCodes };
 }
 
-async function stopAndSaveSterilisasiAlat(targetCode = null) {
-  const code = String(targetCode || document.getElementById('sa_autoclave')?.value || 'AC001').trim().toUpperCase();
-  const sess = _saSess(code);
-  const list = Array.isArray(sess.active) ? sess.active : [];
-  if (list.length === 0) {
-    return alert(`Belum ada alat yang berjalan di tabel ${code}!`);
+const SA_UNIFIED_STORAGE_KEY = 'rekaman_teknis_sa_unified_v1';
+const SA_UNIT_CODES = ['AC003', 'AC004', 'OV002'];
+
+function isOvenUnit(code) {
+  return String(code || '').trim().toUpperCase().startsWith('OV');
+}
+
+function ensureSterilUnifiedState() {
+  window.APP_STATE = window.APP_STATE || {};
+  if (!APP_STATE._saUnified || typeof APP_STATE._saUnified !== 'object') {
+    APP_STATE._saUnified = {};
   }
+
+  SA_UNIT_CODES.forEach(code => {
+    const cur = APP_STATE._saUnified[code] || {};
+    APP_STATE._saUnified[code] = {
+      draft: Array.isArray(cur.draft) ? cur.draft : [],
+      active: Array.isArray(cur.active) ? cur.active : [],
+      isRunning: Boolean(cur.isRunning),
+      lastBatch: cur.lastBatch || null
+    };
+  });
+}
+
+function saveSterilUnifiedState() {
+  try {
+    ensureSterilUnifiedState();
+    localStorage.setItem(SA_UNIFIED_STORAGE_KEY, JSON.stringify(APP_STATE._saUnified));
+  } catch (err) {
+    console.error('Gagal simpan state Sterilisasi Alat:', err);
+  }
+}
+
+function loadSterilUnifiedState() {
+  try {
+    const raw = localStorage.getItem(SA_UNIFIED_STORAGE_KEY);
+    ensureSterilUnifiedState();
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      SA_UNIT_CODES.forEach(code => {
+        if (!parsed[code]) return;
+        APP_STATE._saUnified[code] = {
+          draft: Array.isArray(parsed[code].draft) ? parsed[code].draft : [],
+          active: Array.isArray(parsed[code].active) ? parsed[code].active : [],
+          isRunning: Boolean(parsed[code].isRunning),
+          lastBatch: parsed[code].lastBatch || null
+        };
+      });
+    }
+  } catch (err) {
+    console.error('Gagal load state Sterilisasi Alat:', err);
+  }
+  syncSterilUnifiedLists();
+}
+
+function syncSterilUnifiedLists() {
+  ensureSterilUnifiedState();
+  const acList = [];
+  const ovList = [];
+
+  SA_UNIT_CODES.forEach(code => {
+    const s = APP_STATE._saUnified[code];
+    if (!s || !s.isRunning || !Array.isArray(s.active)) return;
+    if (isOvenUnit(code)) {
+      s.active.forEach(it => ovList.push({ ...it, oven: code }));
+    } else {
+      s.active.forEach(it => acList.push({ ...it, autoclave: code }));
+    }
+  });
+
+  APP_STATE.listSterilisasiAlat = acList;
+  APP_STATE.listSterilisasiOven = ovList;
+  if (typeof savePersistedState === 'function') savePersistedState();
+}
+
+function syncSterilUnitFormUI() {
+  const code = String(document.getElementById('sa_unit')?.value || 'AC003').toUpperCase();
+  const tekananWrap = document.getElementById('sa_tekanan_wrap');
+  const tekananEl = document.getElementById('sa_tekanan');
+  const oven = isOvenUnit(code);
+
+  if (tekananWrap) tekananWrap.classList.toggle('hidden', oven);
+  if (tekananEl && oven) tekananEl.value = '';
+  renderSterilUnifiedUI();
+}
+
+function addSterilisasiUnitItem() {
+  ensureSterilUnifiedState();
+  const code = String(document.getElementById('sa_unit')?.value || 'AC003').toUpperCase();
+  const sess = APP_STATE._saUnified[code];
+  if (sess.isRunning) return alert(`Timer ${code} sedang berjalan!`);
+
+  const alat = String(document.getElementById('sa_alat')?.value || '').trim();
+  const qty = String(document.getElementById('sa_qty')?.value || '').trim();
+  const suhu = String(document.getElementById('sa_suhu')?.value || '').trim();
+  const tekanan = isOvenUnit(code)
+    ? '-'
+    : String(document.getElementById('sa_tekanan')?.value || '').trim();
+
+  if (!alat || !qty || !suhu || (!isOvenUnit(code) && !tekanan)) {
+    return alert('Lengkapi unit, suhu, tekanan (untuk AC), jumlah, dan alat!');
+  }
+
+  sess.draft.push({
+    alat,
+    qty,
+    suhu,
+    tekanan,
+    autoclave: isOvenUnit(code) ? '-' : code,
+    oven: isOvenUnit(code) ? code : '-'
+  });
+
+  const qtyEl = document.getElementById('sa_qty');
+  if (qtyEl) qtyEl.value = '';
+
+  saveSterilUnifiedState();
+  renderSterilUnifiedUI();
+  if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
+}
+
+function removeDraftSterilUnifiedItem(code, idx) {
+  ensureSterilUnifiedState();
+  const sess = APP_STATE._saUnified[code];
+  if (!sess || sess.isRunning) return;
+  sess.draft.splice(idx, 1);
+  saveSterilUnifiedState();
+  renderSterilUnifiedUI();
+}
+
+function startSterilisasiUnit(code) {
+  ensureSterilUnifiedState();
+  const sess = APP_STATE._saUnified[code];
+  if (!sess) return;
+  if (!sess.draft.length) return alert(`Tambahkan minimal 1 alat ke draft ${code} dulu!`);
+
+  const now = Date.now();
+  sess.active = sess.draft.map(it => ({ ...it, startTime: now }));
+  sess.draft = [];
+  sess.isRunning = true;
+
+  syncSterilUnifiedLists();
+  saveSterilUnifiedState();
+  renderSterilUnifiedUI();
+  if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
+}
+
+async function stopAndSaveSterilisasiUnit(code) {
+  ensureSterilUnifiedState();
+  const sess = APP_STATE._saUnified[code];
+  if (!sess || !sess.active.length) {
+    return alert(`Belum ada alat yang berjalan di ${code}!`);
+  }
+
   const now = Date.now();
   const ts = new Date().toLocaleString('id-ID');
+  const mode = isOvenUnit(code) ? 'oven' : 'autoclave';
   const { rows, generatedCodes } = buildRowsGroupedByTool(
-    list,
-    'autoclave',
+    sess.active,
+    mode,
     now,
     ts,
-    APP_STATE.currentPIC
+    APP_STATE.currentPIC || '-'
   );
 
   if (await postToSheet('Sterilisasi_Alat', rows)) {
     const batchInfo = {
       kodeBatch: generatedCodes.join(' | '),
       timestamp: ts,
-      pic: APP_STATE.currentPIC || ''
+      pic: APP_STATE.currentPIC || '-'
     };
-    APP_STATE.lastAutoclaveBatch = batchInfo;
     sess.lastBatch = batchInfo;
+    if (mode === 'oven') APP_STATE.lastOvenBatch = batchInfo;
+    else APP_STATE.lastAutoclaveBatch = batchInfo;
+
     sess.active = [];
     sess.isRunning = false;
-    _syncActiveSterilLists();
-    _saPersist();
-    renderAllTimers();
-    if (typeof renderSterilAlatBatchInfo === 'function') renderSterilAlatBatchInfo();
+
+    syncSterilUnifiedLists();
+    saveSterilUnifiedState();
+    renderSterilUnifiedUI();
+    if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
   }
 }
 
-// 1b. Sterilisasi Alat — Oven (per unit paralel)
-function addSterilisasiOven() {
-  const oven = String(document.getElementById('ov_kode')?.value || 'OV001').trim().toUpperCase();
-  const sess = _ovSess(oven);
-  if (sess.isRunning) return alert(`Timer ${oven} sedang berjalan!`);
-
-  const alat = document.getElementById('ov_alat').value;
-  const qty = document.getElementById('ov_qty').value;
-  const suhu = document.getElementById('ov_suhu').value;
-  if (!qty || !suhu) return alert("Lengkapi suhu dan jumlah alat untuk Oven!");
-
-  sess.draft.push({ alat, qty, oven, suhu });
-  _saPersist();
-  document.getElementById('ov_qty').value = '';
-  renderAllTimers();
-}
-
-async function toggleTimerSterilisasiOven(targetCode = null) {
-  const code = String(targetCode || document.getElementById('ov_kode')?.value || 'OV001').trim().toUpperCase();
-  const sess = _ovSess(code);
-
-  if (!sess.isRunning) {
-    if (!Array.isArray(sess.draft) || sess.draft.length === 0) {
-      return alert(`Tambahkan minimal 1 alat untuk ${code} dulu!`);
-    }
-    const now = Date.now();
-    sess.active = sess.draft.map(it => ({ ...it, oven: code, startTime: now }));
-    sess.draft = [];
-    sess.isRunning = true;
-    _syncActiveSterilLists();
-    _saPersist();
-    renderAllTimers();
-    return;
-  }
-  await stopAndSaveSterilisasiOven(code);
-}
-
-async function stopAndSaveSterilisasiOven(targetCode = null) {
-  const code = String(targetCode || document.getElementById('ov_kode')?.value || 'OV001').trim().toUpperCase();
-  const sess = _ovSess(code);
-  const list = Array.isArray(sess.active) ? sess.active : [];
-  if (list.length === 0) {
-    return alert(`Belum ada alat yang berjalan di tabel ${code}!`);
-  }
+function renderSterilUnifiedUI() {
+  ensureSterilUnifiedState();
   const now = Date.now();
-  const ts = new Date().toLocaleString('id-ID');
-  const { rows, generatedCodes } = buildRowsGroupedByTool(
-    list,
-    'oven',
-    now,
-    ts,
-    APP_STATE.currentPIC
-  );
+  const selectedCode = String(document.getElementById('sa_unit')?.value || 'AC003').toUpperCase();
 
-  if (await postToSheet('Sterilisasi_Alat', rows)) {
-    const batchInfo = {
-      kodeBatch: generatedCodes.join(' | '),
-      timestamp: ts,
-      pic: APP_STATE.currentPIC || ''
-    };
-    APP_STATE.lastOvenBatch = batchInfo;
-    sess.lastBatch = batchInfo;
-    sess.active = [];
-    sess.isRunning = false;
-    _syncActiveSterilLists();
-    _saPersist();
-    renderAllTimers();
-    if (typeof renderSterilAlatBatchInfo === 'function') renderSterilAlatBatchInfo();
+  const controlsEl = document.getElementById('sa_unitControls');
+  if (controlsEl) {
+    controlsEl.innerHTML = SA_UNIT_CODES.map(code => {
+      const s = APP_STATE._saUnified[code];
+      const rows = s.isRunning ? s.active : s.draft;
+      const totalPcs = rows.reduce((sum, it) => sum + (Number(it.qty) || 0), 0);
+      const durasi = s.isRunning && rows[0]?.startTime
+        ? formatDuration(now - rows[0].startTime)
+        : '00m 00s';
+      const statusLabel = s.isRunning ? 'Berjalan' : (s.draft.length ? 'Draft' : 'Siap');
+      const badgeCls = s.isRunning
+        ? 'bg-emerald-100 text-emerald-800'
+        : (s.draft.length ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700');
+
+      return `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-[#2d275c]">${code}</span>
+            <span class="text-xs px-2 py-0.5 rounded-full ${badgeCls}">${statusLabel} (${totalPcs} pcs)</span>
+          </div>
+          <div class="text-xs text-slate-600">
+            Durasi: <b class="font-mono text-blue-700">${durasi}</b>
+          </div>
+          <div class="text-[11px] text-slate-500 font-mono truncate" title="${s.lastBatch?.kodeBatch || ''}">
+            No. Unik terakhir: ${s.lastBatch?.kodeBatch || '-'}
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="startSterilisasiUnit('${code}')" ${s.isRunning ? 'disabled' : ''}
+              class="flex-1 bg-[#2d275c] hover:bg-[#3c3570] disabled:opacity-50 text-white text-xs font-bold py-1.5 rounded-lg">
+              ${s.isRunning ? '⏳ Jalan' : '▶ Mulai'}
+            </button>
+            <button type="button" onclick="stopAndSaveSterilisasiUnit('${code}')" ${!s.isRunning ? 'disabled' : ''}
+              class="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold py-1.5 rounded-lg">
+              ■ Stop & No. Unik
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const tbody = document.getElementById('sa_tableBody');
+  if (tbody) {
+    const sess = APP_STATE._saUnified[selectedCode];
+    const rows = sess.isRunning ? sess.active : sess.draft;
+    tbody.innerHTML = rows.map((item, idx) => {
+      const mulaiText = sess.isRunning ? formatJamMenit(item.startTime) : 'Draft';
+      const suhuTekanan = isOvenUnit(selectedCode)
+        ? `${item.suhu}°C`
+        : `${item.suhu}°C / ${item.tekanan}`;
+      const aksiCell = sess.isRunning
+        ? `<span class="font-mono font-bold text-blue-700">${formatDuration(now - item.startTime)}</span>`
+        : `<button type="button" onclick="removeDraftSterilUnifiedItem('${selectedCode}', ${idx})" class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Hapus</button>`;
+
+      return `
+        <tr>
+          <td class="p-2 border">${item.alat}</td>
+          <td class="p-2 border text-center">${item.qty}</td>
+          <td class="p-2 border text-center font-bold">${selectedCode}</td>
+          <td class="p-2 border text-center">${suhuTekanan}</td>
+          <td class="p-2 border text-center font-mono text-xs">${mulaiText}</td>
+          <td class="p-2 border text-center">${aksiCell}</td>
+        </tr>
+      `;
+    }).join('');
   }
 }
 
+loadSterilUnifiedState();
+syncSterilUnitFormUI();
+setInterval(() => {
+  if (Object.values(window.APP_STATE?._saUnified || {}).some(s => s.isRunning)) {
+    renderSterilUnifiedUI();
+  }
+}, 1000);
 // ============================================================================
 // 2. KOMPOSIT SAMPEL & SUB SAMPLING
 // ============================================================================
@@ -2100,7 +2009,8 @@ window.addEventListener('DOMContentLoaded', () => {
     applyAntiAutofillAttributes();
   }
 
-  _restoreSterilUnitsFromState();
+  if (typeof loadSterilUnifiedState === 'function') loadSterilUnifiedState();
+  if (typeof syncSterilUnitFormUI === 'function') syncSterilUnitFormUI();
   renderInokulasiBatchDropdown();
   renderAllTimers();
   setInterval(renderAllTimers, 1000);
