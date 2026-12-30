@@ -14,24 +14,24 @@ body {
 }
 
 .menu-hero {
-  background: linear-gradient(135deg, #564c9c 0%, #7467c4 100%);
+  background: linear-gradient(135deg, #4c569c 0%, #6771c4 100%);
   border-bottom-left-radius: 28px;
   border-bottom-right-radius: 28px;
 }
 
 .subpage-footer {
-  background: linear-gradient(135deg, #4b428a 0%, #6358ad 100%);
+  background: linear-gradient(135deg, #42458a 0%, #585bad 100%);
   border-top-left-radius: 24px;
   border-top-right-radius: 24px;
 }
 
 .subpage-card {
-  background-color: #ecebf5;
+  background-color: #ebebf5;
   border-radius: 24px;
 }
 
 .subpage-form-panel {
-  background-color: #3b3275;
+  background-color: #323475;
   border-radius: 22px;
   color: #ffffff;
 }
@@ -49,8 +49,8 @@ body {
 }
 
 .btn-theme-yellow {
-  background-color: #f7dc52;
-  color: #262052;
+  background-color: #f7c152;
+  color: #222052;
   font-weight: 800;
   border-radius: 14px;
   transition: filter 0.15s ease, transform 0.1s ease;
@@ -65,7 +65,7 @@ body {
 }
 
 .btn-theme-green {
-  background-color: #059669;
+  background-color: #06af26;
   color: #ffffff;
   font-weight: 800;
   border-radius: 14px;
@@ -73,11 +73,11 @@ body {
 }
 
 .btn-theme-green:hover {
-  background-color: #047857;
+  background-color:  #06af26;
 }
 
 .menu-tile {
-  background-color: #ecebf5;
+  background-color: #ebebf5;
   border-radius: 16px;
   min-width: 0;
   overflow: hidden;
@@ -128,7 +128,7 @@ body {
 }
 
 .a4-header {
-  background-color: #4b428a;
+  background-color: #100f2a;
   color: #ffffff;
   padding: 22px 28px;
   display: flex;
@@ -156,17 +156,17 @@ body {
 }
 
 .a4-table th {
-  background-color: #4b428a;
+  background-color: #45428a;
   color: #ffffff;
   font-weight: 700;
   padding: 7px 8px;
-  border: 1.5px solid #4b428a;
+  border: 1.5px solid #45428a;
   text-align: center;
 }
 
 .a4-table td {
   padding: 7px 8px;
-  border: 1.5px solid #4b428a;
+  border: 1.5px solid #45428a;
   text-align: center;
   color: #111827;
   background-color: #ffffff;
@@ -181,17 +181,17 @@ body {
 }
 
 .a4-subdate-table th {
-  background-color: #4b428a;
+  background-color: #45428a;
   color: #ffffff;
   font-weight: 700;
   padding: 6px 8px;
-  border: 1.5px solid #4b428a;
+  border: 1.5px solid #45428a;
   text-align: center;
 }
 
 .a4-subdate-table td {
   padding: 6px 8px;
-  border: 1.5px solid #4b428a;
+  border: 1.5px solid #45428a;
   text-align: center;
   background-color: #ffffff;
 }
@@ -204,7 +204,7 @@ body {
 }
 
 .a4-trace-table th {
-  background-color: #4b428a;
+  background-color: #45428a;
   color: #ffffff;
   font-weight: 700;
   padding: 7px 8px;
@@ -221,7 +221,7 @@ body {
 }
 
 .a4-footer {
-  background-color: #4b428a;
+  background-color: #45428a;
   height: 34px;
   border-top-left-radius: 22px;
   border-top-right-radius: 22px;
