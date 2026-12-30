@@ -23,29 +23,31 @@ const yy = String(d.getFullYear()).slice(-2);
 return `${lot}-${kode}-${dd}${mm}${yy}`;
 }
 
+// 1. Ganti fungsi postToSheet utuh
 async function postToSheet(sheetName, rows) {
-try {
-const res = await fetch(CONFIG.GAS_URL, {
-method: 'POST',
-body: JSON.stringify({ action: 'saveRecords', sheetName, rows })
-});
-const text = await res.text();
-let data;
-try {
-data = JSON.parse(text);
-} catch (e) {
-console.error('Respons bukan JSON:', text);
-alert(`Respons server tidak valid saat menyimpan ke ${sheetName}. Cek console.`);
-return false;
-}
+  try {
+    const res = await fetch(CONFIG.GAS_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'saveRecords', sheetName, rows })
+    });
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      console.error('Respons bukan JSON:', text);
+      alert(`Respons server tidak valid saat menyimpan ke ${sheetName}. Cek console.`);
+      return false;
+    }
 
-alert(data.message || (data.status === 'success' ? 'Berhasil disimpan' : 'Gagal menyimpan'));
-return data.status === 'success';
-} catch (err) {
-console.error('Error postToSheet:', err);
-alert(`Gagal mengirim data ke ${sheetName}: ${err}`);
-return false;
-}
+    const ok = data.status === 'success' || data.ok === true || data.result === 'success';
+    alert(data.message || (ok ? 'Berhasil disimpan' : 'Gagal menyimpan'));
+    return ok;
+  } catch (err) {
+    console.error('Error postToSheet:', err);
+    alert(`Gagal mengirim data ke ${sheetName}: ${err}`);
+    return false;
+  }
 }
 
 function updateMenuDashboard() {
@@ -604,16 +606,6 @@ async function stopAndSaveSterilisasiUnit(code) {
     sess.draft = [];
     sess.isRunning = false;
 
-    if (mode === 'oven' && Array.isArray(APP_STATE.listSterilisasiOven)) {
-      APP_STATE.listSterilisasiOven = APP_STATE.listSterilisasiOven.filter(
-        it => String(it?.oven || '').trim().toUpperCase() !== unitCode
-      );
-    } else if (Array.isArray(APP_STATE.listSterilisasiAlat)) {
-      APP_STATE.listSterilisasiAlat = APP_STATE.listSterilisasiAlat.filter(
-        it => String(it?.autoclave || '').trim().toUpperCase() !== unitCode
-      );
-    }
-
     if (typeof saveSterilUnifiedState === 'function') saveSterilUnifiedState();
 
     const tbody = document.getElementById('sa_tableBody');
@@ -638,6 +630,8 @@ async function stopAndSaveSterilisasiUnit(code) {
     console.error('[SA] error after save:', err);
   }
 }
+
+window.stopAndSaveSterilisasiUnit = stopAndSaveSterilisasiUnit;
 
 function renderSterilUnifiedUI() {
   ensureSterilUnifiedState();
