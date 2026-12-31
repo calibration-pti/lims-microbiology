@@ -1,5 +1,11 @@
 let isHandlingPopState = false;
 
+function toggleLoginPassword() {
+  const el = document.getElementById('loginPassword');
+  if (!el) return;
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
 const POKAYOKE_ACTIVITY_PAGES = [
   'sterilisasi-alat',
   'komposit-sampel',
