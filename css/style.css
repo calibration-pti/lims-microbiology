@@ -267,3 +267,28 @@ body {
   border-top-right-radius: 22px;
   margin-top: 12px;
 }
+
+/* Kunci visibilitas semua section & login */
+.tab-hidden,
+#page-login.tab-hidden,
+#page-login.hidden {
+  display: none !important;
+}
+
+/* Sub-menu aktif: sisakan ruang di bawah agar isi paling bawah tidak tertutup footer fixed */
+main > section[id^="page-"]:not(#page-login):not(#page-menu):not(.tab-hidden):not(.hidden) {
+  padding-bottom: 84px;
+}
+
+/* Footer semua sub-menu: fix di bawah layar, hanya konten di atasnya yang di-scroll */
+main > section[id^="page-"]:not(#page-login):not(#page-menu):not(.tab-hidden):not(.hidden) .subpage-footer {
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: 0 !important;
+  transform: translateX(-50%) !important;
+  width: min(100%, 1316px) !important;
+  max-width: 1316px !important;
+  margin: 0 !important;
+  z-index: 50 !important;
+}
