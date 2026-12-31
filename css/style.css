@@ -16,6 +16,14 @@ body {
   background-color: white;
 }
 
+#page-login img[src*="gambar.png"] {
+  width: 100% !important;
+  max-width: 680px !important; /* sesuaikan, misal 620px–780px */
+  max-height: 75dvh !important;
+  height: auto !important;
+  object-fit: contain !important;
+}
+
 #page-login input {
   transition: all 0.2s ease;
 }
