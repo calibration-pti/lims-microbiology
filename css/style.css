@@ -1,146 +1,60 @@
 /* ============================================================================
-   VISIBILITY & RESET (Kunci #page-login agar tidak bocor ke menu/sub-menu)
+   FIX SUB-SAMPLING FOOTER (Menang dari utility Tailwind & struktur wrapper)
    ============================================================================ */
-.tab-hidden,
-#page-login.tab-hidden,
-#page-login.hidden {
-  display: none !important;
-}
-
-html,
-body {
-  width: 100%;
-  min-height: 100dvh;
-  margin: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  background-color: #f1f5f9;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-}
-
-#appHeader,
-main,
-main > section,
-#page-login {
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow-x: hidden;
-}
-
-/* ============================================================================
-   HALAMAN LOGIN (#page-login)
-   ============================================================================ */
-#page-login {
-  width: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
-  background-color: white;
-}
-
-#page-login input {
-  transition: all 0.2s ease;
-}
-
-#page-login input::placeholder {
-  color: #9999aa;
-}
-
-#page-login input:focus {
-  border-color: #5555a5;
-}
-
-#page-login button {
-  cursor: pointer;
-}
-
-/* ============================================================================
-   MENU & SUB-MENU (Lebar penuh sampai 1316px, scroll vertikal tetap aktif)
-   ============================================================================ */
-.menu-shell {
-  width: 100%;
-  max-width: 1316px;
-  margin: 0 auto;
-  box-sizing: border-box;
-}
-
-.menu-hero {
-  background: linear-gradient(135deg, #42458a 0%, #585bad 100%);
-  border-bottom-left-radius: 28px;
-  border-bottom-right-radius: 28px;
-}
-
-.subpage-footer {
-  background: linear-gradient(135deg, #42458a 0%, #585bad 100%);
-  border-top-left-radius: 24px;
-  border-top-right-radius: 24px;
-}
-
-.subpage-card {
-  background-color: #ebebf5;
-  border-radius: 24px;
-}
-
-.subpage-form-panel {
-  background-color: #323475;
-  border-radius: 22px;
-  color: #ffffff;
-}
-
-.subpage-form-panel label {
-  color: #f8fafc;
-}
-
-.subpage-form-panel input,
-.subpage-form-panel select {
-  background-color: #f8fafc;
-  color: #1e293b;
-  border: none;
-  border-radius: 14px;
-}
-
-.btn-theme-pink {
-  background-color: #ff9dac;
-  color: #222052;
-  font-weight: 800;
-  border-radius: 14px;
-  transition: filter 0.15s ease, transform 0.1s ease;
-}
-
-.btn-theme-pink:hover {
-  filter: brightness(0.97);
-}
-
-.btn-theme-pink:active {
-  transform: scale(0.99);
-}
-
-.btn-theme-green {
-  background-color: #06af26;
-  color: #ffffff;
-  font-weight: 800;
-  border-radius: 14px;
-  transition: background-color 0.15s ease;
-}
-
-.btn-theme-green:hover {
-  background-color: #06af26;
-}
-
-.menu-tile {
-  background-color: #ebebf5;
-  border-radius: 16px;
-  min-width: 0;
+body:has(#page-sub-sampling:not(.tab-hidden)) {
+  height: 100dvh;
   overflow: hidden;
-  transition: transform 0.12s ease, background-color 0.15s ease;
+  display: flex;
+  flex-direction: column;
 }
 
-.menu-tile:hover {
-  background-color: #e1dff0;
-  transform: translateY(-1px);
+body:has(#page-sub-sampling:not(.tab-hidden)) #appHeader {
+  flex-shrink: 0;
 }
 
-.menu-tile-label {
-  display: block;
-  width: 100%;
-  overflow-wrap: anywhere
+body:has(#page-sub-sampling:not(.tab-hidden)) main {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+#page-sub-sampling:not(.tab-hidden) {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden !important;
+}
+
+#page-sub-sampling:not(.tab-hidden) > .menu-shell,
+#page-sub-sampling:not(.tab-hidden) > div {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Area isi di atas footer yang di-scroll */
+#page-sub-sampling:not(.tab-hidden) .subpage-card,
+#page-sub-sampling:not(.tab-hidden) .subpage-content,
+#page-sub-sampling:not(.tab-hidden) [data-subpage-scroll] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+}
+
+/* Footer menempel di dasar viewport sub-menu */
+#page-sub-sampling:not(.tab-hidden) .subpage-footer,
+#page-sub-sampling:not(.tab-hidden) footer {
+  position: sticky;
+  bottom: 0;
+  flex-shrink: 0 !important;
+  margin-top: auto;
+  z-index: 30;
+}
