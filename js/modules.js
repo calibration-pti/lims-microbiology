@@ -848,8 +848,7 @@ async function saveSubSampling() {
   if (await postToSheet('Sub_Sampling', rows)) {
     if (kodeEl) kodeEl.value = '';
     if (beratEl) beratEl.value = '';
-    alert('Data Sub Sampling berhasil disimpan!');
-  }
+   }
 }
 window.saveSubSampling = saveSubSampling;
 
