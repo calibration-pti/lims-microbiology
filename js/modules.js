@@ -23,29 +23,51 @@ const yy = String(d.getFullYear()).slice(-2);
 return `${lot}-${kode}-${dd}${mm}${yy}`;
 }
 
-async function postToSheet(sheetName, rows) {
-try {
-const res = await fetch(CONFIG.GAS_URL, {
-method: 'POST',
-body: JSON.stringify({ action: 'saveRecords', sheetName, rows })
-});
-const text = await res.text();
-let data;
-try {
-data = JSON.parse(text);
-} catch (e) {
-console.error('Respons bukan JSON:', text);
-alert(`Respons server tidak valid saat menyimpan ke ${sheetName}. Cek console.`);
-return false;
-}
+async function postToSheet(sheetName, rows, options = {}) {
+  const { silent = false, durationMs } = options;
 
-alert(data.message || (data.status === 'success' ? 'Berhasil disimpan' : 'Gagal menyimpan'));
-return data.status === 'success';
-} catch (err) {
-console.error('Error postToSheet:', err);
-alert(`Gagal mengirim data ke ${sheetName}: ${err}`);
-return false;
-}
+  try {
+    const res = await fetch(CONFIG.GAS_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'saveRecords', sheetName, rows })
+    });
+
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      console.error('Respons bukan JSON:', text);
+      if (!silent) {
+        alert(`Respons server tidak valid saat menyimpan ke ${sheetName}. Cek console.`);
+      }
+      return false;
+    }
+
+    const ok = data.status === 'success';
+    const message = data.message || (ok ? 'Berhasil disimpan' : 'Gagal menyimpan');
+
+    if (!silent) {
+      if (typeof window.showToast === 'function') {
+        window.showToast(message, durationMs ?? (ok ? 1800 : 3500));
+      } else {
+        alert(message);
+      }
+    }
+
+    return ok;
+  } catch (err) {
+    console.error('Error postToSheet:', err);
+    if (!silent) {
+      const errMsg = `Gagal mengirim data ke ${sheetName}: ${err}`;
+      if (typeof window.showToast === 'function') {
+        window.showToast(errMsg, durationMs ?? 3500);
+      } else {
+        alert(errMsg);
+      }
+    }
+    return false;
+  }
 }
 function updateMenuDashboard() {
 const picName = APP_STATE.currentPIC || 'PIC';
@@ -499,37 +521,37 @@ renderSterilUnifiedUI();
 }
 
 function addSterilisasiUnitItem() {
-ensureSterilUnifiedState();
-const code = String(document.getElementById('sa_unit')?.value || 'AC003').toUpperCase();
-const sess = APP_STATE._saUnified[code];
-if (sess.isRunning) return alert(`Timer ${code} sedang berjalan!`);
+  ensureSterilUnifiedState();
+  const code = String(document.getElementById('sa_unit')?.value || 'AC003').toUpperCase();
+  const sess = APP_STATE._saUnified[code];
+  if (sess.isRunning) return showToast(`Timer ${code} sedang berjalan!`);
 
-const alat = String(document.getElementById('sa_alat')?.value || '').trim();
-const qty = String(document.getElementById('sa_qty')?.value || '').trim();
-const suhu = String(document.getElementById('sa_suhu')?.value || '').trim();
-const tekanan = isOvenUnit(code)
-? '-'
-: String(document.getElementById('sa_tekanan')?.value || '').trim();
+  const alat = String(document.getElementById('sa_alat')?.value || '').trim();
+  const qty = String(document.getElementById('sa_qty')?.value || '').trim();
+  const suhu = String(document.getElementById('sa_suhu')?.value || '').trim();
+  const tekanan = isOvenUnit(code)
+    ? '-'
+    : String(document.getElementById('sa_tekanan')?.value || '').trim();
 
-if (!alat || !qty || !suhu || (!isOvenUnit(code) && !tekanan)) {
-return alert('Lengkapi unit, suhu, tekanan (untuk AC), jumlah, dan alat!');
-}
+  if (!alat || !qty || !suhu || (!isOvenUnit(code) && !tekanan)) {
+    return showToast('Lengkapi unit, suhu, tekanan (untuk AC), jumlah, dan alat!');
+  }
 
-sess.draft.push({
-alat,
-qty,
-suhu,
-tekanan,
-autoclave: isOvenUnit(code) ? '-' : code,
-oven: isOvenUnit(code) ? code : '-'
-});
+  sess.draft.push({
+    alat,
+    qty,
+    suhu,
+    tekanan,
+    autoclave: isOvenUnit(code) ? '-' : code,
+    oven: isOvenUnit(code) ? code : '-'
+  });
 
-const qtyEl = document.getElementById('sa_qty');
-if (qtyEl) qtyEl.value = '';
+  const qtyEl = document.getElementById('sa_qty');
+  if (qtyEl) qtyEl.value = '';
 
-saveSterilUnifiedState();
-renderSterilUnifiedUI();
-if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
+  saveSterilUnifiedState();
+  renderSterilUnifiedUI();
+  if (typeof updateMenuDashboard === 'function') updateMenuDashboard();
 }
 
 function removeDraftSterilUnifiedItem(code, idx) {
