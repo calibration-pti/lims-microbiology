@@ -7,6 +7,29 @@ body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
 }
 
+#page-login {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: white;
+}
+
+#page-login input {
+  transition: all 0.2s ease;
+}
+
+#page-login input::placeholder {
+  color: #9999aa;
+}
+
+#page-login input:focus {
+  border-color: #5555a5;
+}
+
+#page-login button {
+  cursor: pointer;
+}
+
 .menu-shell {
   width: 100%;
   max-width: 900px;
