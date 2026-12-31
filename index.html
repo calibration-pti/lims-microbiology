@@ -40,149 +40,50 @@ Lab Microbiology
 <main class="menu-shell px-2 sm:px-0 pb-6" autocomplete="off">
 
 <!-- 1. HALAMAN LOGIN RFID -->
-<section id="page-login"
-  class="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-white">
-
-  <!-- BAGIAN KIRI -->
-  <div class="relative bg-[#4b428a] min-h-[320px] lg:min-h-screen
-              flex flex-col justify-between overflow-hidden p-8 lg:p-10">
-
-    <!-- AKSEN DEKORATIF -->
-    <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#ffcf32]/15 blur-2xl"></div>
-    <div class="pointer-events-none absolute -bottom-28 -left-20 w-80 h-80 rounded-full bg-[#2d275c]/45 blur-3xl"></div>
-
-    <!-- JUDUL -->
-    <div class="relative z-10">
-      <div class="inline-flex items-center gap-2.5 bg-white/10 border border-white/15 rounded-full px-3 py-1 mb-4">
-        <span class="w-6 h-6 bg-[#2d275c] text-[#ffcf32] rounded-full flex items-center justify-center text-[11px] font-black">QC</span>
-        <span class="text-[11px] font-bold tracking-wider uppercase text-indigo-100">
-          RFID Access Control
-        </span>
-      </div>
-
-      <h1 class="text-3xl lg:text-5xl font-black text-white leading-tight">
-        REKAMAN TEKNIS
-      </h1>
-
-      <h2 class="text-2xl lg:text-4xl font-black text-[#ffcf32] mt-1.5">
-        Mikrobiologi
-      </h2>
-    </div>
-
-    <!-- GAMBAR LABORATORIUM -->
-    <div class="relative z-10 flex-1 flex items-center justify-center my-6">
-      <img
-        src="assets/icons/gambar.png"
-        alt="Ilustrasi Laboratorium Mikrobiologi"
-        class="w-full max-w-[540px] object-contain drop-shadow-xl"
-      />
-    </div>
-
-    <!-- FOOTER -->
-    <div class="relative z-10 flex items-center justify-between text-white/90 text-xs font-bold pt-4 border-t border-white/15">
-      <span>QUALITY &amp; KALIBRASI</span>
-      <span class="font-mono text-[#ffcf32]">TAP RFID + PIN</span>
-    </div>
-
-  </div>
-
-  <!-- BAGIAN KANAN -->
-  <div class="flex items-center justify-center bg-white px-6 py-12 lg:px-12">
-    <div class="w-full max-w-[360px]">
-
-      <!-- HEADER LOGIN -->
-      <div class="text-center mb-9">
-        <div class="w-14 h-14 bg-[#4b428a] text-white rounded-full flex items-center justify-center mx-auto mb-3 font-bold text-xl shadow-md">
-          QC
-        </div>
-        <h2 class="text-2xl font-extrabold text-[#2d275c]">
-          WELCOME BACK!
-        </h2>
-        <p class="text-xs text-slate-500 mt-1">
-          Tap Kartu RFID &amp; Masukkan Password
-        </p>
-      </div>
-
-      <!-- FORM LOGIN -->
-      <form onsubmit="handleLogin(event)" autocomplete="off" class="space-y-5">
-
-        <!-- INPUT RFID -->
-        <div>
-          <label for="loginRfid" class="block text-sm font-bold text-slate-800 mb-2">
-            Scan RFID (Tap Reader)
-          </label>
-          <input
-            type="text"
-            id="loginRfid"
-            name="x_rfid_tap_9182"
-            required
-            autofocus
-            readonly
-            onfocus="this.removeAttribute('readonly');"
-            onkeydown="handleRfidKeyDown(event)"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            spellcheck="false"
-            placeholder="Tempelkan kartu RFID..."
-            class="w-full bg-[#eeeeF6] border-2 border-[#2d275c] rounded-full
-                   px-4 py-2.5 text-sm font-mono text-slate-900
-                   focus:outline-none focus:ring-2 focus:ring-[#564c9c]"
-          />
-        </div>
-
-        <!-- INPUT PASSWORD -->
-        <div>
-          <label for="loginPassword" class="block text-sm font-bold text-slate-800 mb-2">
-            Password
-          </label>
-          <div class="relative">
-            <input
-              type="password"
-              id="loginPassword"
-              name="x_pass_key_7364"
-              required
-              readonly
-              onfocus="this.removeAttribute('readonly');"
-              autocomplete="new-password"
-              placeholder="Masukkan password..."
-              class="w-full bg-[#eeeeF6] border-2 border-[#2d275c] rounded-full
-                     px-4 py-2.5 pr-12 text-sm text-slate-900
-                     focus:outline-none focus:ring-2 focus:ring-[#564c9c]"
-            />
-            <button
-              type="button"
-              onclick="toggleLoginPassword()"
-              aria-label="Tampilkan atau sembunyikan password"
-              class="absolute right-4 top-1/2 -translate-y-1/2
-                     text-slate-400 hover:text-[#2d275c] text-sm font-bold">
-              ◉
-            </button>
-          </div>
-        </div>
-
-        <!-- TOMBOL LOGIN -->
-        <div class="pt-2">
-          <button
-            type="submit"
-            id="btnLogin"
-            class="w-full bg-gradient-to-r from-[#4b428a] to-[#2d275c]
-                   hover:from-[#3b3275] hover:to-[#1f1b42]
-                   disabled:opacity-60
-                   text-white font-bold py-2.5 rounded-full
-                   shadow-md transition duration-200">
-            Masuk Sistem
-          </button>
-        </div>
-
-        <p id="loginStatus" aria-live="polite" class="text-xs text-center text-slate-500 min-h-[1rem]"></p>
-
-      </form>
-
-      <div class="border-t border-slate-200 mt-7"></div>
-
-    </div>
-  </div>
+<section id="page-login" class="max-w-md mx-auto mt-10 bg-white p-6 rounded-3xl shadow-lg border border-slate-200">
+<div class="text-center mb-6">
+<div class="w-14 h-14 bg-[#4b428a] text-white rounded-full flex items-center justify-center mx-auto mb-3 font-bold text-xl">QC</div>
+<h2 class="text-2xl font-bold text-[#2d275c]">Rekaman Teknis Mikrobiologi</h2>
+<p class="text-sm text-slate-500 mt-1">Tap Kartu RFID & Masukkan Password</p>
+</div>
+<form onsubmit="handleLogin(event)" autocomplete="off" class="space-y-4">
+<div>
+<label class="block text-sm font-semibold mb-1 text-slate-700">Scan RFID (Tap Reader)</label>
+<input
+type="text"
+id="loginRfid"
+name="x_rfid_tap_9182"
+required
+autofocus
+readonly
+onfocus="this.removeAttribute('readonly');"
+onkeydown="handleRfidKeyDown(event)"
+autocomplete="off"
+autocorrect="off"
+autocapitalize="off"
+spellcheck="false"
+placeholder="Tempelkan kartu RFID..."
+class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#564c9c] outline-none"
+/>
+</div>
+<div>
+<label class="block text-sm font-semibold mb-1 text-slate-700">Password</label>
+<input
+type="password"
+id="loginPassword"
+name="x_pass_key_7364"
+required
+readonly
+onfocus="this.removeAttribute('readonly');"
+autocomplete="new-password"
+placeholder="Masukkan password..."
+class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-[#564c9c] outline-none"
+/>
+</div>
+<button type="submit" id="btnLogin" class="w-full bg-[#4b428a] hover:bg-[#3b3275] text-white font-bold py-2.5 rounded-xl transition">
+Masuk Sistem
+</button>
+</form>
 </section>
 
 <!-- 2. HALAMAN MENU -->
