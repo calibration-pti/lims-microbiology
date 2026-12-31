@@ -823,31 +823,33 @@ if (beratEl) beratEl.value = '';
 }
 }
 
-//Sub sampling
+// ============================================================================
+// 2. SUB-SAMPLING
+// ============================================================================
 async function saveSubSampling() {
-const kodeEl = document.getElementById('ss_kodeKomposit');
-const beratEl = document.getElementById('ss_berat');
+  const kodeEl = document.getElementById('ss_kodeKomposit');
+  const beratEl = document.getElementById('ss_berat');
 
-const rawKode = String(kodeEl?.value || '').trim();
-const kode = typeof extractSampleCode10or12 === 'function'
-? extractSampleCode10or12(rawKode)
-: rawKode.split(/\s+/)[0].toUpperCase();
+  const rawKode = String(kodeEl?.value || '').trim();
+  const kode = typeof extractSampleCode10or12 === 'function'
+    ? extractSampleCode10or12(rawKode)
+    : rawKode.split(/\s+/)[0].toUpperCase();
 
-if (kodeEl && kode) kodeEl.value = kode;
-if (!kode) return alert('Kode Komposit / No. Material Sub Sampling wajib diisi!');
+  if (kodeEl && kode) kodeEl.value = kode;
+  if (!kode) return alert('Kode Komposit / No. Material Sub Sampling wajib diisi!');
 
-const ts = new Date().toLocaleString('id-ID');
-const pic = window.APP_STATE?.currentPIC || '-';
-const berat = beratEl ? (beratEl.value || 0) : 0;
+  const ts = new Date().toLocaleString('id-ID');
+  const pic = window.APP_STATE?.currentPIC || '-';
+  const berat = beratEl ? (beratEl.value || 0) : 0;
 
-// Sesuaikan urutan kolom dengan header sheet Sub Sampling di GAS kamu
-const rows = [[ts, pic, kode, berat]];
+  // Sesuaikan urutan kolom dengan header sheet Sub Sampling di GAS kamu
+  const rows = [[ts, pic, kode, berat]];
 
-if (await postToSheet('Sub_Sampling', rows)) {
-if (kodeEl) kodeEl.value = '';
-if (beratEl) beratEl.value = '';
-alert('Data Sub Sampling berhasil disimpan!');
-}
+  if (await postToSheet('Sub_Sampling', rows)) {
+    if (kodeEl) kodeEl.value = '';
+    if (beratEl) beratEl.value = '';
+    alert('Data Sub Sampling berhasil disimpan!');
+  }
 }
 window.saveSubSampling = saveSubSampling;
 
@@ -855,27 +857,101 @@ window.saveSubSampling = saveSubSampling;
 // 3. PENIMBANGAN MEDIA
 // ============================================================================
 async function savePenimbanganMedia() {
-const lot = document.getElementById('pm_lot').value.trim();
-const kode = document.getElementById('pm_kode').value.trim();
-const berat = document.getElementById('pm_berat').value;
-if (!lot || !kode || !berat) return alert("Lengkapi Lot, Kode Media, dan Hasil Timbang!");
-const noUnik = buildNoUnikMedia(lot, kode);
-const ts = new Date().toLocaleString('id-ID');
-await postToSheet('Penimbangan_Media', [[ts, APP_STATE.currentPIC, lot, kode, berat, noUnik]]);
+  const lotEl = document.getElementById('pm_lot');
+  const kodeEl = document.getElementById('pm_kode');
+  const beratEl = document.getElementById('pm_berat');
+
+  const lot = String(lotEl?.value || '').trim();
+  const kode = String(kodeEl?.value || '').trim();
+  const berat = String(beratEl?.value || '').trim();
+
+  if (!lot || !kode || !berat) {
+    return alert('Lengkapi Lot, Kode Media, dan Hasil Timbang!');
+  }
+
+  const noUnik = buildNoUnikMedia(lot, kode);
+  const ts = new Date().toLocaleString('id-ID');
+  const pic = window.APP_STATE?.currentPIC || '-';
+
+  const ok = await postToSheet('Penimbangan_Media', [[ts, pic, lot, kode, berat, noUnik]]);
+  if (ok) {
+    if (beratEl) beratEl.value = '';
+    alert('Data Penimbangan Media berhasil disimpan!');
+  }
 }
+window.savePenimbanganMedia = savePenimbanganMedia;
 
 function generateMediaQR() {
-const lot = document.getElementById('pm_lot').value.trim();
-const kode = document.getElementById('pm_kode').value.trim();
-if (!lot || !kode) return alert("Isi Lot Media dan Kode Media terlebih dahulu!");
-const noUnik = buildNoUnikMedia(lot, kode);
-document.getElementById('qrResultBox').classList.remove('hidden');
-document.getElementById('qrUniqueText').innerText = noUnik;
-const canvas = document.getElementById('qrcodeCanvas');
-canvas.innerHTML = '';
-new QRCode(canvas, { text: noUnik, width: 160, height: 160 });
+  const lot = document.getElementById('pm_lot').value.trim();
+  const kode = document.getElementById('pm_kode').value.trim();
+  if (!lot || !kode) return alert('Isi Lot Media dan Kode Media terlebih dahulu!');
+  const noUnik = buildNoUnikMedia(lot, kode);
+  document.getElementById('qrResultBox').classList.remove('hidden');
+  document.getElementById('qrUniqueText').innerText = noUnik;
+  const canvas = document.getElementById('qrcodeCanvas');
+  canvas.innerHTML = '';
+  new QRCode(canvas, { text: noUnik, width: 160, height: 160 });
 }
 
+// ============================================================================
+// AUTO-SAVE SAAT TEKAN ENTER (SUB-SAMPLING & PENIMBANGAN MEDIA)
+// ============================================================================
+function bindEnterAutoSave({ sectionId, inputIds, submitFn, focusAfterId, debounceMs = 350 }) {
+  const section = document.getElementById(sectionId);
+  if (!section) return;
+
+  let isSaving = false;
+  let lastTriggerAt = 0;
+
+  section.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+
+    const target = e.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    if (!inputIds.includes(target.id)) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const now = Date.now();
+    if (isSaving || now - lastTriggerAt < debounceMs) return;
+
+    isSaving = true;
+    lastTriggerAt = now;
+    try {
+      await submitFn();
+      if (focusAfterId) {
+        requestAnimationFrame(() => document.getElementById(focusAfterId)?.focus());
+      }
+    } finally {
+      isSaving = false;
+    }
+  });
+}
+
+// Enter di Kode Komposit -> pindah fokus ke Berat (bukan langsung simpan)
+document.getElementById('ss_kodeKomposit')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.isComposing) {
+    e.preventDefault();
+    document.getElementById('ss_berat')?.focus();
+  }
+});
+
+// Sub-Sampling: Enter di ss_berat -> auto simpan
+bindEnterAutoSave({
+  sectionId: 'page-sub-sampling',
+  inputIds: ['ss_berat'],
+  submitFn: () => window.saveSubSampling?.(),
+  focusAfterId: 'ss_kodeKomposit'
+});
+
+// Penimbangan Media: Enter di pm_berat -> auto simpan
+bindEnterAutoSave({
+  sectionId: 'page-penimbangan-media', // sesuaikan jika ID section-nya beda
+  inputIds: ['pm_berat'],
+  submitFn: () => savePenimbanganMedia(),
+  focusAfterId: 'pm_berat'
+});
 // ============================================================================
 // 4. PELARUTAN MEDIA
 // ============================================================================
