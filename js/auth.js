@@ -74,6 +74,15 @@ function applyAuthenticatedUI(picName) {
   });
 }
 
+function setLoginVisible(visible) {
+  const loginEl = document.getElementById('page-login');
+  if (!loginEl) return;
+
+  loginEl.classList.toggle('tab-hidden', !visible);
+  loginEl.classList.toggle('hidden', !visible);
+  loginEl.style.display = visible ? '' : 'none';
+}
+
 function showPage(pageId, fromPopState = false) {
   if (APP_STATE.currentPIC && POKAYOKE_ACTIVITY_PAGES.includes(pageId) && !isMenuAllowedForCurrentUser(pageId)) {
     alert('Akses menu ini belum dibuka untuk PIC Anda.');
@@ -83,8 +92,15 @@ function showPage(pageId, fromPopState = false) {
   const targetSection = document.getElementById('page-' + pageId);
   if (!targetSection) return;
 
-  document.querySelectorAll('main > section').forEach(sec => sec.classList.add('tab-hidden'));
+  document.querySelectorAll('main > section').forEach(sec => {
+    sec.classList.add('tab-hidden');
+    sec.style.display = 'none';
+  });
+
   targetSection.classList.remove('tab-hidden');
+  targetSection.style.display = '';
+
+  setLoginVisible(pageId === 'login');
 
   const header = document.getElementById('appHeader');
   if (header) {
@@ -108,7 +124,7 @@ function showPage(pageId, fromPopState = false) {
   }
 
   if (pageId === 'inkubasi' && typeof loadInokulasiBatches === 'function') {
-  loadInokulasiBatches();
+    loadInokulasiBatches();
   }
 
   if (!fromPopState && !isHandlingPopState) {
@@ -180,6 +196,7 @@ async function handleLogin(e) {
       APP_STATE.allowedMenus = data.allowedMenus || data.akses || 'ALL';
       savePersistedState();
       applyAuthenticatedUI(data.pic);
+      setLoginVisible(false);
       try {
         history.replaceState({ page: 'menu' }, '', '#page-menu');
       } catch (err) {}
@@ -205,6 +222,7 @@ function logout() {
   try {
     history.replaceState({ page: 'login' }, '', '#page-login');
   } catch (err) {}
+  setLoginVisible(true);
   showPage('login', true);
 }
 
@@ -214,11 +232,13 @@ window.addEventListener('DOMContentLoaded', () => {
       APP_STATE.allowedMenus = 'ALL';
     }
     applyAuthenticatedUI(APP_STATE.currentPIC);
+    setLoginVisible(false);
     try {
       history.replaceState({ page: 'menu' }, '', '#page-menu');
     } catch (err) {}
     showPage('menu', true);
   } else {
+    setLoginVisible(true);
     try {
       history.replaceState({ page: 'login' }, '', '#page-login');
     } catch (err) {}
