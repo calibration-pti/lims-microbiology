@@ -18,7 +18,7 @@ body {
 
 #page-login img[src*="gambar.png"] {
   width: 100% !important;
-  max-width: 680px !important; /* sesuaikan, misal 620px–780px */
+  max-width: 780px !important; /* sesuaikan, misal 620px–780px */
   max-height: 75dvh !important;
   height: auto !important;
   object-fit: contain !important;
